@@ -108,7 +108,9 @@ pub fn main(init: std.process.Init) !void {
         std.log.warn("config: {t}", .{err});
         break :blk .{};
     };
+    defer ctx.cleanup();
     cliparse.run(init.gpa, &ROOT, &ctx, try command(arena, args)) catch |err| {
+        ctx.cleanup();
         if (cliparse.exitCode(err)) |code| std.process.exit(code);
         switch (err) {
             error.FileNotFound => {

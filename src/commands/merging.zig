@@ -17,6 +17,10 @@ pub fn merge(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
 }
 
 fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
+    if (write and parsed.flagValue("output") == null and m.archive.isZip(parsed.positional(0).?)) {
+        std.log.err("can't write into a zip; give -o for where the result goes", .{});
+        return error.MissingFlagValue;
+    }
     const s = try Sides.open(ctx, parsed, parsed.hasFlag("all"));
     const opts = try output.options(ctx, parsed);
     const p = try m.plan.build(ctx.io, ctx.arena, ctx.gpa, &s.base, &s.ours, &s.theirs, opts);
