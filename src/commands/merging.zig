@@ -1,0 +1,92 @@
+const std = @import("std");
+const Io = std.Io;
+const cliparse = @import("vex").cliparse;
+const m = @import("tri");
+const Context = @import("../cli/context.zig").Context;
+const output = @import("../cli/output.zig");
+const Sides = @import("../cli/sides.zig").Sides;
+const Questions = @import("../term/questions.zig").Questions;
+const report = @import("../term/report.zig");
+
+pub fn compare(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
+    return run(Context.from(ctx), parsed, false);
+}
+
+pub fn merge(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
+    return run(Context.from(ctx), parsed, true);
+}
+
+fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
+    const s = try Sides.open(ctx, parsed, parsed.hasFlag("all"));
+    const opts = try output.options(ctx, parsed);
+    const p = try m.plan.build(ctx.io, ctx.arena, ctx.gpa, &s.base, &s.ours, &s.theirs, opts);
+
+    var buf: [8192]u8 = undefined;
+    var out: Io.File.Writer = .init(.stdout(), ctx.io, &buf);
+    const w = &out.interface;
+    const t = try output.terminal(ctx, parsed, w);
+    const look = try output.look(ctx, parsed, t);
+    const mode = if (s.base.kind == .none) "two-way" else "three-way";
+    try t.setColor(.bold);
+    try w.print("{s} merge of {s} into {s}\n", .{ mode, s.theirs.path, s.ours.path });
+    try t.setColor(.reset);
+    try report.write(ctx.arena, t, p, try output.summary(ctx, parsed), look);
+    if (!write) {
+        try w.writeAll("\ndry run; `tri merge` writes it\n");
+        return w.flush();
+    }
+    try w.flush();
+
+    // who settles conflicts: --prefer, else the terminal if there is one, else nobody yet
+    var always: m.apply.Always = undefined;
+    var questions: ?Questions = null;
+    defer if (questions) |*q| q.close();
+    const decider: ?m.apply.Decider = if (try output.prefer(ctx, parsed)) |choice| blk: {
+        always = .{ .answer = switch (choice) {
+            .ours => .ours,
+            .theirs => .theirs,
+            .base => .base,
+        } };
+        break :blk always.decider();
+    } else if (Questions.open(ctx.arena, if (look) |l| l.palette else null)) |q| blk: {
+        questions = q;
+        break :blk questions.?.decider();
+    } else null;
+
+    const ask = try output.ask(ctx, parsed);
+    var decisions: m.apply.Decisions = .empty;
+    if (ask == .first) if (decider) |d| {
+        decisions = m.apply.decide(ctx.io, ctx.arena, p, &s.base, &s.ours, &s.theirs, opts, d) catch |err| switch (err) {
+            error.Quit => {
+                try w.writeAll("\nquit; nothing written\n");
+                try w.flush();
+                return err;
+            },
+            else => return err,
+        };
+    };
+
+    const out_path = parsed.flagValue("output");
+    var target = s.ours;
+    if (out_path) |path| target = m.apply.output(ctx.io, ctx.arena, &s.ours, path) catch |err| switch (err) {
+        error.OutputNotEmpty => {
+            std.log.err("{s} exists and isn't empty", .{path});
+            return error.UnknownFlag;
+        },
+        else => return err,
+    };
+
+    const bak = switch (ask) {
+        .first => try m.apply.write(ctx.io, ctx.arena, p, &decisions, &s.base, &target, &s.theirs, out_path == null),
+        .along => m.apply.run(ctx.io, ctx.arena, p, &s.base, &target, &s.theirs, opts, decider, out_path == null) catch |err| switch (err) {
+            error.Quit => {
+                try w.writeAll("\nquit; what was answered before is written\n");
+                try w.flush();
+                return err;
+            },
+            else => return err,
+        },
+    };
+    if (bak) |b| try w.print("\napplied; what it replaced is in {s}\n", .{b}) else try w.print("\nwritten to {s}; {s} untouched\n", .{ out_path.?, s.ours.path });
+    try w.flush();
+}

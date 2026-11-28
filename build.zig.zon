@@ -1,0 +1,18 @@
+.{
+    .name = .tri,
+    .version = "0.0.0",
+    .fingerprint = 0x85dedb16fe9397e3, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.1",
+    .dependencies = .{
+        .vex = .{
+            .url = "git+https://github.com/mazunki/zig-vex#dae74898d5a8dc2adac3f519d244656e41157b72",
+            .hash = "vex-0.1.0-_Ix98LjHAABQ_AuwUcZ33MvMDn00pqPdh9aMIfj2W8CY",
+        },
+    },
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "aliases",
+    },
+}

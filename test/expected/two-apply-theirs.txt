@@ -1,0 +1,11 @@
+two-way merge of theirs into ours
+  added     fresh.txt +1
+  skipped   mods/Ztones-1.7.10-2.2.2.jar  yours is newer: mods/Ztones-2.3.3-custom.jar
+  update    mods/foo-1.0.jar -> foo-2.0.jar
+  ren + dis mods/off-1.0.jar.disabled -> off-2.0.jar.disabled
+  merged    server.cfg  both   s/B:back: base -, ours 'true', theirs 'false'; kept ours
+              +s/I:new=1
+
+  1 added, 1 ren + dis, 1 update, 1 merged, 1 skipped
+
+written to merged; ours untouched

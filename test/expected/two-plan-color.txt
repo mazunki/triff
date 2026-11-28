@@ -1,0 +1,12 @@
+[1mtwo-way merge of theirs into ours
+[0m  [32madded[0m     fresh.txt [32m+1[0m
+  [90mskipped[0m   mods/Ztones-1.7.10-2.2.2.jar  [2myours is newer: mods/Ztones-2.3.3-custom.jar[0m
+  [35mupdate[0m    mods/foo-1.0.jar [2m->[0m foo-2.0.jar
+  [35mren[0m + [33mdis[0m mods/off-1.0.jar.disabled [2m->[0m off-2.0.jar.disabled
+  [38;5;208mmerged[0m    server.cfg
+              [38;2;163;48;90ms/B:back[38;2;140;140;140m=[48;2;160;239;160m[38;2;42;77;156mtrue[29m[49m [49m[38;2;63;110;232m[9mfalse[29m[0m
+              [48;2;221;232;255m[38;2;163;48;90ms/I:new[38;2;140;140;140m=[48;2;180;203;255m[38;2;42;77;156m1[29m[48;2;221;232;255m[K[0m
+
+  1 [32madded[0m, 1 [35mren[0m + [33mdis[0m, 1 [35mupdate[0m, 1 [38;5;208mmerged[0m, 1 [90mskipped[0m
+
+dry run; `tri merge` writes it

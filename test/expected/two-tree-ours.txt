@@ -1,0 +1,18 @@
+== ./fresh.txt
+hello
+== ./mods/Ztones-2.3.3-custom.jar
+c7d673fcfe5db00e
+== ./mods/chisel-1.2.0.jar.disabled
+f15e63c38bdb46b3
+== ./mods/foo-2.0.jar
+8fcd6c26d315dfbf
+== ./mods/off-2.0.jar.disabled
+60be1daca30a3fa2
+== ./same.txt
+same
+== ./server.cfg
+s {
+    B:back=true
+    S:motd=mine
+    I:new=1
+}

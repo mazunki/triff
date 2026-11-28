@@ -1,0 +1,73 @@
+== ./blob.bin
+f58c469be63d4339
+== ./changed.txt
+1
+2b
+3
+4
+== ./clash.txt
+a
+B
+c
+== ./config/kept.cfg
+k {
+    I:radius=64
+}
+== ./config/m.cfg
+# changed comment
+general {
+    I:m=5
+    I:b=2
+    I:c=7
+    I:d=4
+    S:l <
+        x
+        y
+     >
+    I:new=3
+}
+== ./config/new/thing.cfg
+a {
+    I:x=1
+    I:y=8
+    I:z=1
+    I:w=0
+}
+== ./deep/a/b/c/q0.txt
+quest 0
+== ./deep/a/b/c/q1.txt
+quest 1
+== ./deep/a/b/c/q2.txt
+quest 2
+== ./deep/a/b/c/q3.txt
+quest 3
+== ./fresh.txt
+new
+file
+== ./gone.txt
+x changed
+== ./mods/baz-9.jar
+035d4f89b3b0659f
+== ./mods/foo-2.0.jar.disabled
+8fcd6c26d315dfbf
+== ./mods/qux-1.1.jar
+b931e0bf44a16dee
+== ./moved/there.txt
+same bytes
+== ./notes.txt
+one
+TWO
+three
+four
+== ./server.properties
+motd=mine
+port=1
+level=b
+rcon=pw
+== ./settings.json
+{
+  "a": 5,
+  "nested": { "x": false, "list": [1, 2, 3] },
+  "b": 2,
+  "mine": "yes"
+}

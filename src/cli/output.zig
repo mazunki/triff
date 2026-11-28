@@ -1,0 +1,89 @@
+const std = @import("std");
+const Io = std.Io;
+const cliparse = @import("vex").cliparse;
+const m = @import("tri");
+const config = @import("config.zig");
+const render = @import("../term/render.zig");
+const report = @import("../term/report.zig");
+const vex = @import("vex");
+const Context = @import("context.zig").Context;
+
+pub fn terminal(ctx: *Context, parsed: *const cliparse.ParsedArgs, w: *Io.Writer) !std.Io.Terminal {
+    const when = parsed.flagEnum("color", vex.term.When) orelse .auto;
+    return .{ .writer = w, .mode = try vex.term.mode(ctx.io, .stdout(), when, ctx.env) };
+}
+
+pub fn width(ctx: *Context) usize {
+    return vex.term.width(ctx.env);
+}
+
+pub fn look(ctx: *Context, parsed: *const cliparse.ParsedArgs, t: std.Io.Terminal) !?render.Look {
+    const s = ctx.settings;
+    if (t.mode != .escape_codes or s.style == .unified) return null;
+    const choice = parsed.flagEnum("theme", config.ThemeChoice) orelse .auto;
+    const bg: vex.term.Background = switch (if (choice == .auto) s.theme else choice) {
+        .light => .light,
+        .dark => .dark,
+        .auto => vex.term.background(ctx.env, "TRI_THEME"),
+    };
+    const th: m.theme.Theme = switch (bg) {
+        .light => .light,
+        .dark => .dark,
+    };
+    var pal = m.theme.palette(th);
+    inline for (@typeInfo(config.Colours).@"struct".field_names) |name| {
+        if (@field(s.colours, name)) |c| @field(pal, name) = c;
+    }
+    return .{
+        .all_values = parsed.flagBool("all-values") orelse (parsed.hasFlag("verbose") or (s.all_values orelse false)),
+        .empty = s.empty orelse "\u{2009}",
+        .separator = s.separator orelse "\u{2009}",
+        .palette = pal,
+        .width = width(ctx),
+        .header = s.header,
+        .line_numbers = parsed.flagBool("line-numbers") orelse s.line_numbers,
+        .hunk_header = s.hunk_header,
+    };
+}
+
+pub fn summary(ctx: *Context, parsed: *const cliparse.ParsedArgs) !report.Summary {
+    if (parsed.hasFlag("verbose")) return .none;
+    var s: report.Summary = .{};
+    const kinds = parsed.flagValue("summarize") orelse ctx.settings.summarize;
+    if (kinds) |k| s.kinds = report.parseKinds(k) orelse {
+        std.log.err("--summarize: unknown kind in '{s}'", .{k});
+        return error.UnknownFlag;
+    };
+    s.min = try parsed.flagInt("summarize-min", usize) orelse ctx.settings.summarize_min orelse s.min;
+    s.depth = try parsed.flagInt("summarize-depth", usize) orelse ctx.settings.summarize_depth orelse s.depth;
+    return s;
+}
+
+pub fn prefer(ctx: *Context, parsed: *const cliparse.ParsedArgs) !?m.formats.keyed.Choice {
+    const v = parsed.flagValue("prefer") orelse ctx.settings.prefer orelse return null;
+    if (std.mem.eql(u8, v, "none")) return null;
+    return std.meta.stringToEnum(m.formats.keyed.Choice, v) orelse {
+        std.log.err("[tri] prefer takes none, ours, theirs or base", .{});
+        return error.InvalidFlagValue;
+    };
+}
+
+pub const Ask = enum { first, along };
+
+// first: every question before anything is written; along: written as answered
+pub fn ask(ctx: *Context, parsed: *const cliparse.ParsedArgs) !Ask {
+    if (parsed.flagEnum("ask", Ask)) |v| return v;
+    const v = ctx.settings.ask orelse return .first;
+    return std.meta.stringToEnum(Ask, v) orelse {
+        std.log.err("[tri] ask takes first or along", .{});
+        return error.InvalidFlagValue;
+    };
+}
+
+pub fn options(ctx: *Context, parsed: *const cliparse.ParsedArgs) !m.plan.Options {
+    var o: m.plan.Options = .{ .drop_new_keys = parsed.hasFlag("drop-new-keys"), .prefer = try prefer(ctx, parsed) orelse .ours };
+    if (parsed.flagValue("disabled-suffix")) |s| o.disabled_suffix = s;
+    if (try parsed.flagFloat("rename-threshold", f64)) |t| o.rename_threshold = t;
+    o.every_kept = parsed.hasFlag("verbose");
+    return o;
+}

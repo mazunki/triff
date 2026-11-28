@@ -1,0 +1,6 @@
+base/changed.txt                         theirs/changed.txt                    
+@@ 1 1 @@
+1                                        1
+2                                      | 2b
+3                                        3
+                                       > 4

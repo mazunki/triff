@@ -1,0 +1,48 @@
+[1mthree-way merge of theirs into ours
+[0m  [91mboth modified[0m   blob.bin  [2mbinary; kept ours, theirs at blob.bin.tri-theirs[0m
+  [36mmodified[0m        changed.txt [32m+1[0m [33m~1[0m
+  [91mboth modified[0m   clash.txt  [2m1 conflict(s); kept ours, see clash.txt.tri-conflict[0m
+  [34mkept[0m            config/kept.cfg
+                    [38;2;229;160;192mk/I:radius[38;2;127;132;142m=[49m[38;2;224;108;117m[9m16[29m[49m [48;2;0;96;0m[38;2;143;180;239m64[29m[49m [49m[38;2;127;132;142m[9m16[29m[0m
+  [91mboth modified[0m   config/m.cfg
+                    [38;2;229;160;192mgeneral/I:m[38;2;127;132;142m=[49m[38;2;224;108;117m[9m1[29m[49m [48;2;0;96;0m[38;2;143;180;239m5[29m[49m [49m[38;2;127;132;142m[9m1[29m[0m
+                    [38;2;229;160;192mgeneral/I:b[38;2;127;132;142m=[49m[38;2;224;108;117m[9m1[29m[49m [49m[38;2;127;132;142m[9m1[29m[49m [48;2;29;74;128m[38;2;143;180;239m2[29m[0m
+                    [38;2;229;192;123mgeneral/I:c[38;2;127;132;142m=[49m[38;2;224;108;117m[9m1[29m[49m [48;2;0;96;0m[38;2;143;180;239m7[29m[49m [49m[38;2;107;142;240m[9m9[29m[0m
+                    [48;2;11;42;74m[38;2;229;160;192mgeneral/I:d[38;2;127;132;142m=[48;2;29;74;128m[38;2;143;180;239m4[29m[48;2;11;42;74m[K[0m
+                    [38;2;229;160;192mgeneral/S:l[38;2;127;132;142m=[49m[38;2;224;108;117m[9m<x>[29m[49m [48;2;0;96;0m[38;2;143;180;239m<x, y>[29m[49m [49m[38;2;127;132;142m[9m<x>[29m[0m
+                    [48;2;0;40;0m[38;2;229;160;192mgeneral/I:new[38;2;127;132;142m=[48;2;0;96;0m[38;2;143;180;239m3[29m[48;2;0;40;0m[K[0m
+  [35mren[0m + [38;5;208mmrg[0m       config/old/thing.cfg [2m->[0m config/new/thing.cfg
+                    [38;2;229;160;192ma/I:y[38;2;127;132;142m=[49m[38;2;224;108;117m[9m1[29m[49m [48;2;0;96;0m[38;2;143;180;239m8[29m[49m [49m[38;2;127;132;142m[9m1[29m[0m
+                    [48;2;11;42;74m[38;2;229;160;192ma/I:w[38;2;127;132;142m=[48;2;29;74;128m[38;2;143;180;239m0[29m[48;2;11;42;74m[K[0m
+  [32madded[0m           deep/a/b/c/q0.txt [32m+1[0m
+  [32madded[0m           deep/a/b/c/q1.txt [32m+1[0m
+  [32madded[0m           deep/a/b/c/q2.txt [32m+1[0m
+  [32madded[0m           deep/a/b/c/q3.txt [32m+1[0m
+  [90mdeleted by us[0m   dropped.txt  [2mupstream changed it; stays deleted[0m
+  [32madded[0m           fresh.txt [32m+2[0m
+  [91mdeleted by them[0m gone.txt  [2mupstream deleted it; kept yours[0m
+  [90mskipped[0m         mods/bar-2.0.jar  [2myou removed an older version[0m
+  [90mskipped[0m         mods/baz-1.0.jar  [2myou added mods/baz-9.jar yourself[0m
+  [35mren[0m + [33mdis[0m       mods/foo-1.0.jar.disabled [2m->[0m foo-2.0.jar.disabled  [2myou disabled an older version[0m
+  [35mupdate[0m          mods/qux-1.0.jar [2m->[0m qux-1.1.jar
+  [35mrenamed[0m         moved/here.txt [2m->[0m there.txt
+  [38;5;208mmerged[0m          notes.txt  [2mtext merge[0m
+                     [39mone[0m
+                     [39mTWO[0m
+                     [39mthree[0m
+                    [48;2;0;40;0m [39m[48;2;0;40;0mfour[48;2;0;40;0m[K[0m
+  [91mboth modified[0m   server.properties
+                    [38;2;229;192;123mmotd[38;2;127;132;142m=[49m[38;2;224;108;117m[9mstock[29m[49m [48;2;0;96;0m[38;2;143;180;239mmine[29m[49m [49m[38;2;107;142;240m[9mnew[29m[0m
+                    [38;2;229;160;192mlevel[38;2;127;132;142m=[49m[38;2;224;108;117m[9ma[29m[49m [49m[38;2;127;132;142m[9ma[29m[49m [48;2;29;74;128m[38;2;143;180;239mb[29m[0m
+                    [48;2;0;40;0m[38;2;229;160;192mrcon[38;2;127;132;142m=[48;2;0;96;0m[38;2;143;180;239mpw[29m[48;2;0;40;0m[K[0m
+  [38;5;208mmerged[0m          settings.json
+                    [38;2;229;160;192ma[38;2;127;132;142m=[49m[38;2;224;108;117m[9m1[29m[49m [48;2;0;96;0m[38;2;143;180;239m5[29m[49m [49m[38;2;127;132;142m[9m1[29m[0m
+                    [38;2;229;160;192mnested/x[38;2;127;132;142m=[49m[38;2;224;108;117m[9mtrue[29m[49m [49m[38;2;127;132;142m[9mtrue[29m[49m [48;2;29;74;128m[38;2;143;180;239mfalse[29m[0m
+                    [38;2;229;160;192mnested/list[38;2;127;132;142m=[49m[38;2;224;108;117m[9m[1,2][29m[49m [48;2;0;96;0m[38;2;143;180;239m[1,2,3][29m[49m [49m[38;2;127;132;142m[9m[1,2][29m[0m
+                    [48;2;11;42;74m[38;2;229;160;192mb[38;2;127;132;142m=[48;2;29;74;128m[38;2;143;180;239m2[29m[48;2;11;42;74m[K[0m
+                    [48;2;0;40;0m[38;2;229;160;192mmine[38;2;127;132;142m=[48;2;0;96;0m[38;2;143;180;239m"yes"[29m[48;2;0;40;0m[K[0m
+  [31mdeleted[0m         stale.txt [31m-1[0m
+
+  5 [32madded[0m, 1 [36mmodified[0m, 1 [31mdeleted[0m, 1 [35mrenamed[0m, 1 [35mren[0m + [38;5;208mmrg[0m, 1 [35mren[0m + [33mdis[0m, 1 [35mupdate[0m, 2 [38;5;208mmerged[0m, 4 [91mboth modified[0m, 1 [91mdeleted by them[0m, 1 [90mdeleted by us[0m, 2 [90mskipped[0m, 1 [34mkept[0m
+
+dry run; `tri merge` writes it

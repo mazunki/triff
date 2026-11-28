@@ -1,0 +1,49 @@
+three-way merge of theirs into ours
+  both modified   blob.bin  binary; kept ours, theirs at blob.bin.tri-theirs
+  modified        changed.txt +1 ~1
+  both modified   clash.txt  1 conflict(s); kept ours, see clash.txt.tri-conflict
+  kept            config/kept.cfg  ours   k/I:radius: '16' -> '64'
+  both modified   config/m.cfg
+                    ours   general/I:m: '1' -> '5'
+                    both   general/I:c: base '1', ours '7', theirs '9'; kept ours
+                    carry  general/I:new='3' (only in ours)
+                    ours   general/S:l: <x> -> <x, y>
+                    -general/I:b=1
+                    +general/I:b=2
+                    +general/I:d=4
+  ren + mrg       config/old/thing.cfg -> config/new/thing.cfg  ours   a/I:y: '1' -> '8'
+                    +a/I:w=0
+  added           deep/a/b/c/q0.txt +1
+  added           deep/a/b/c/q1.txt +1
+  added           deep/a/b/c/q2.txt +1
+  added           deep/a/b/c/q3.txt +1
+  deleted by us   dropped.txt  upstream changed it; stays deleted
+  added           fresh.txt +2
+  deleted by them gone.txt  upstream deleted it; kept yours
+  skipped         mods/bar-2.0.jar  you removed an older version
+  skipped         mods/baz-1.0.jar  you added mods/baz-9.jar yourself
+  ren + dis       mods/foo-1.0.jar.disabled -> foo-2.0.jar.disabled  you disabled an older version
+  update          mods/qux-1.0.jar -> qux-1.1.jar
+  renamed         moved/here.txt -> there.txt
+  merged          notes.txt  text merge
+                     one
+                     TWO
+                     three
+                    +four
+  both modified   server.properties
+                    both   motd: base 'stock', ours 'mine', theirs 'new'; kept ours
+                    carry  rcon='pw' (only in ours)
+                    -level=a
+                    +level=b
+  merged          settings.json
+                    ours   a: '1' -> '5'
+                    ours   nested/list: '[1,2]' -> '[1,2,3]'
+                    carry  mine='"yes"' (only in ours)
+                    -nested/x=true
+                    +nested/x=false
+                    +b=2
+  deleted         stale.txt -1
+
+  5 added, 1 modified, 1 deleted, 1 renamed, 1 ren + mrg, 1 ren + dis, 1 update, 2 merged, 4 both modified, 1 deleted by them, 1 deleted by us, 2 skipped, 1 kept
+
+written to merged; ours untouched

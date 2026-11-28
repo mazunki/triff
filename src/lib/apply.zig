@@ -1,0 +1,219 @@
+const std = @import("std");
+const str = []const u8;
+const Io = std.Io;
+const Allocator = std.mem.Allocator;
+const tree = @import("tree.zig");
+const Side = tree.Side;
+const plan = @import("plan.zig");
+const keyed = @import("formats/keyed.zig");
+
+pub const Answer = enum { ours, theirs, base, skip, quit };
+
+pub const Resolved = union(enum) {
+    // undecided: ours stays, theirs (and the marked-up merge) beside it
+    leave,
+    keep,
+    content: str,
+    theirs,
+    base,
+};
+
+// conflicts missing here are left
+pub const Decisions = std.AutoArrayHashMapUnmanaged(usize, Resolved);
+
+pub const Decider = struct {
+    ptr: *anyopaque,
+    vtable: *const VTable,
+
+    pub const VTable = struct {
+        begin: *const fn (ptr: *anyopaque, rel: str) anyerror!void,
+        setting: *const fn (ptr: *anyopaque, rel: str, s: keyed.Setting) anyerror!Answer,
+        whole: *const fn (ptr: *anyopaque, rel: str, c: plan.Conflict) anyerror!Answer,
+    };
+};
+
+pub const Always = struct {
+    answer: Answer,
+
+    pub fn decider(self: *Always) Decider {
+        return .{ .ptr = self, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole } };
+    }
+
+    fn begin(_: *anyopaque, _: str) anyerror!void {}
+
+    fn setting(ptr: *anyopaque, _: str, _: keyed.Setting) anyerror!Answer {
+        return @as(*Always, @ptrCast(@alignCast(ptr))).answer;
+    }
+
+    fn whole(ptr: *anyopaque, _: str, _: plan.Conflict) anyerror!Answer {
+        return @as(*Always, @ptrCast(@alignCast(ptr))).answer;
+    }
+};
+
+pub fn output(io: Io, a: Allocator, ours: *const Side, path: str) !Side {
+    const cwd = Io.Dir.cwd();
+    if (ours.kind == .file) {
+        try Io.Dir.copyFile(cwd, ours.path, cwd, path, io, .{ .replace = false, .make_path = true });
+        var side: Side = .{ .kind = .file, .path = path, .dir = try cwd.openDir(io, std.fs.path.dirname(path) orelse ".", .{}) };
+        for (ours.files.keys()) |rel| try side.files.put(a, rel, std.fs.path.basename(path));
+        return side;
+    }
+    if (cwd.openDir(io, path, .{ .iterate = true })) |existing| {
+        var d = existing;
+        defer d.close(io);
+        var it = d.iterate();
+        if (try it.next(io) != null) return error.OutputNotEmpty;
+    } else |err| switch (err) {
+        error.FileNotFound => {},
+        else => return err,
+    }
+    try cwd.createDirPath(io, path);
+    var side: Side = .{ .kind = .dir, .path = path, .dir = try cwd.openDir(io, path, .{}) };
+    // real copies: a hard link would write into ours
+    for (ours.files.keys(), ours.files.values()) |rel, sub| {
+        try Io.Dir.copyFile(ours.dir, sub, side.dir, sub, io, .{ .make_path = true });
+        try side.files.put(a, rel, sub);
+    }
+    return side;
+}
+
+pub fn decide(io: Io, a: Allocator, p: plan.Plan, base: *const Side, ours: *const Side, theirs: *const Side, opts: plan.Options, decider: Decider) !Decisions {
+    var out: Decisions = .empty;
+    for (p.actions, 0..) |act, i| switch (act.what) {
+        .both_modified, .both_added => |c| try out.put(a, i, try resolve(io, a, act.rel, c, base, ours, theirs, opts, decider)),
+        else => {},
+    };
+    return out;
+}
+
+// the plan into `target`, conflicts as `decisions` says; returns the backup location
+pub fn write(io: Io, a: Allocator, p: plan.Plan, decisions: *const Decisions, base: *const Side, target: *const Side, theirs: *const Side, keep_backup: bool) !?str {
+    const bak = if (keep_backup) try backupFor(io, a, p, target) else null;
+    for (p.actions, 0..) |act, i| try perform(io, a, act, decisions.get(i) orelse .leave, base, target, theirs);
+    return bak;
+}
+
+// what's answered is written before the next question
+pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const Side, theirs: *const Side, opts: plan.Options, decider: ?Decider, keep_backup: bool) !?str {
+    const bak = if (keep_backup) try backupFor(io, a, p, target) else null;
+    for (p.actions) |act| {
+        const res: Resolved = switch (act.what) {
+            .both_modified, .both_added => |c| if (decider) |d| try resolve(io, a, act.rel, c, base, target, theirs, opts, d) else .leave,
+            else => .leave,
+        };
+        try perform(io, a, act, res, base, target, theirs);
+    }
+    return bak;
+}
+
+fn backupFor(io: Io, a: Allocator, p: plan.Plan, ours: *const Side) !str {
+    const stamp = @divFloor(Io.Clock.now(.real, io).toMilliseconds(), 1000);
+    const bak = try std.fmt.allocPrint(a, "{s}.bak-{d}", .{ std.mem.trimEnd(u8, ours.path, "/"), stamp });
+    try backup(io, a, p, ours, bak);
+    return bak;
+}
+
+fn perform(io: Io, a: Allocator, act: plan.Action, res: Resolved, base: *const Side, ours: *const Side, theirs: *const Side) !void {
+    const dst = ours.sub(act.rel);
+    switch (act.what) {
+        .skipped, .kept, .deleted_by_us, .deleted_by_them => {},
+        .deleted => try remove(io, ours, dst),
+        .added, .modified => try copy(io, theirs, act.rel, ours, dst),
+        .disabled => |d| {
+            try copy(io, theirs, act.rel, ours, d.dest);
+            if (ours.has(act.rel)) try remove(io, ours, dst);
+            if (d.old) |old| try remove(io, ours, ours.sub(old));
+        },
+        .renamed, .update => |m| {
+            if (m.merge) |w| try put(io, ours, dst, w.content) else try copy(io, theirs, act.rel, ours, dst);
+            try remove(io, ours, ours.sub(m.old));
+        },
+        .merged => |w| try put(io, ours, dst, w.content),
+        .both_modified, .both_added => |c| switch (res) {
+            .leave => try leave(io, a, act.rel, c, ours, theirs),
+            .keep => {},
+            .content => |text| try put(io, ours, dst, text),
+            .theirs => try copy(io, theirs, act.rel, ours, dst),
+            .base => if (base.has(act.rel)) try copy(io, base, act.rel, ours, dst) else try remove(io, ours, dst),
+        },
+    }
+}
+
+fn resolve(io: Io, a: Allocator, rel: str, c: plan.Conflict, base: *const Side, ours: *const Side, theirs: *const Side, opts: plan.Options, d: Decider) !Resolved {
+    if (c.cause == .keyed and c.old == null) {
+        // per setting: each conflicting one decided, the file merged again with the answers
+        try d.vtable.begin(d.ptr, rel);
+        var choices: std.array_hash_map.String(keyed.Choice) = .empty;
+        for (c.cause.keyed.written.keyed.?.settings) |st| {
+            if (!st.conflict) continue;
+            try choices.put(a, st.key, switch (try d.vtable.setting(d.ptr, rel, st)) {
+                .quit => return error.Quit,
+                .skip => return .leave,
+                .ours => .ours,
+                .theirs => .theirs,
+                .base => .base,
+            });
+        }
+        return .{ .content = try plan.remerge(io, a, base, ours, theirs, rel, opts, &choices) };
+    }
+    return switch (try d.vtable.whole(d.ptr, rel, c)) {
+        .quit => error.Quit,
+        .skip => .leave,
+        .ours => .keep,
+        .theirs => .theirs,
+        .base => .base,
+    };
+}
+
+fn leave(io: Io, a: Allocator, rel: str, c: plan.Conflict, ours: *const Side, theirs: *const Side) !void {
+    const dst = ours.sub(rel);
+    try copy(io, theirs, rel, ours, try std.mem.concat(a, u8, &.{ dst, tree.sidecar_theirs }));
+    if (c.cause == .text) try put(io, ours, try std.mem.concat(a, u8, &.{ dst, tree.sidecar_conflict }), c.cause.text.markers);
+}
+
+fn backup(io: Io, a: Allocator, p: plan.Plan, ours: *const Side, bak: str) !void {
+    if (ours.kind == .file) {
+        try Io.Dir.copyFile(Io.Dir.cwd(), ours.path, Io.Dir.cwd(), bak, io, .{ .replace = false });
+        return;
+    }
+    const cwd = Io.Dir.cwd();
+    try cwd.createDirPath(io, bak);
+    var dest = try cwd.openDir(io, bak, .{});
+    defer dest.close(io);
+    for (p.actions) |act| {
+        const lands: ?str = if (act.what == .disabled) act.what.disabled.dest else null;
+        for ([_]?str{ act.rel, act.old(), lands }) |maybe| {
+            const rel = maybe orelse continue;
+            if (!ours.has(rel)) continue;
+            Io.Dir.copyFile(ours.dir, ours.sub(rel), dest, rel, io, .{ .make_path = true, .replace = false }) catch |err| switch (err) {
+                error.PathAlreadyExists => {},
+                else => return err,
+            };
+        }
+    }
+    _ = a;
+}
+
+fn makeParent(io: Io, side: *const Side, sub: str) !void {
+    if (std.fs.path.dirname(sub)) |d| try side.dir.createDirPath(io, d);
+}
+
+fn copy(io: Io, from: *const Side, rel: str, to: *const Side, sub: str) !void {
+    try Io.Dir.copyFile(from.dir, from.sub(rel), to.dir, sub, io, .{ .make_path = true });
+}
+
+fn put(io: Io, side: *const Side, sub: str, data: str) !void {
+    try makeParent(io, side, sub);
+    try side.dir.writeFile(io, .{ .sub_path = sub, .data = data });
+}
+
+fn remove(io: Io, side: *const Side, sub: str) !void {
+    side.dir.deleteFile(io, sub) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => return err,
+    };
+    var d = std.fs.path.dirname(sub);
+    while (d) |dir| : (d = std.fs.path.dirname(dir)) {
+        side.dir.deleteDir(io, dir) catch break;
+    }
+}
