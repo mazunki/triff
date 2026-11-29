@@ -4,8 +4,8 @@ const Allocator = std.mem.Allocator;
 const keyed = @import("keyed.zig");
 const Doc = keyed.Doc;
 
-pub const cfg: keyed.Format = .{ .name = "forge cfg", .extensions = &.{ ".cfg", ".conf" }, .parse = parse, .insert = insert };
-pub const properties: keyed.Format = .{ .name = "properties", .extensions = &.{".properties"}, .parse = parse, .insert = insert };
+pub const cfg: keyed.Format = .{ .name = "forge cfg", .extensions = &.{ ".cfg", ".conf" }, .parse = parse, .insert = insert, .remove = keyed.removeLines };
+pub const properties: keyed.Format = .{ .name = "properties", .extensions = &.{".properties"}, .parse = parse, .insert = insert, .remove = keyed.removeLines };
 
 fn trim(s: str) str {
     return std.mem.trim(u8, s, " \t\r\n");
@@ -183,4 +183,21 @@ test "a key the base lacks takes theirs" {
     const a = arena.allocator();
     const r = (try keyed.merge(a, &cfg, "c {\n    B:z=0\n}\n", "c {\n    B:z=0\n    B:x=true\n}\n", "c {\n    B:z=0\n    B:x=false\n}\n", .{})).?;
     try testing.expectEqualStrings("c {\n    B:z=0\n    B:x=false\n}\n", r.text);
+}
+
+test "cfg: choices keep ours over a change, a removal and a key only theirs made" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const base = "general {\n    I:a=1\n    I:b=1\n}\n";
+    const theirs = "general {\n    I:a=2\n    I:c=3\n}\n";
+    var choices: std.array_hash_map.String(keyed.Choice) = .empty;
+    try choices.put(a, "general/I:a", .ours);
+    try choices.put(a, "general/I:b", .ours);
+    try choices.put(a, "general/I:c", .ours);
+    const r = (try keyed.merge(a, &cfg, base, base, theirs, .{ .choices = &choices })).?;
+    const d = (try parse(a, r.text)).?;
+    try testing.expectEqualStrings("1", d.entries.get("general/I:a").?.value);
+    try testing.expectEqualStrings("1", d.entries.get("general/I:b").?.value);
+    try testing.expect(!d.entries.contains("general/I:c"));
 }

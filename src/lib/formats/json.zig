@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 const keyed = @import("keyed.zig");
 const Doc = keyed.Doc;
 
-pub const format: keyed.Format = .{ .name = "json", .extensions = &.{".json"}, .parse = parse, .insert = insert };
+pub const format: keyed.Format = .{ .name = "json", .extensions = &.{".json"}, .parse = parse, .insert = insert, .remove = remove };
 
 const Parser = struct {
     a: Allocator,
@@ -152,6 +152,23 @@ fn insert(a: Allocator, into: *const Doc, from: *const Doc, key: str) anyerror!?
     return .{ .at = slot.at, .len = 0, .text = try std.mem.concat(a, u8, &.{ sep, slot.indent, from.text[e.whole[0]..e.whole[1]] }) };
 }
 
+// the comma before it goes too, else the one after
+fn remove(doc: *const Doc, key: str) ?keyed.Edit {
+    const e = doc.entries.get(key) orelse return null;
+    const t = doc.text;
+    var lo = e.whole[0];
+    while (lo > 0 and std.ascii.isWhitespace(t[lo - 1])) lo -= 1;
+    if (lo > 0 and t[lo - 1] == ',') return .{ .at = lo - 1, .len = e.whole[1] - (lo - 1), .text = "" };
+    var hi = e.whole[1];
+    while (hi < t.len and std.ascii.isWhitespace(t[hi])) hi += 1;
+    if (hi < t.len and t[hi] == ',') {
+        hi += 1;
+        while (hi < t.len and std.ascii.isWhitespace(t[hi])) hi += 1;
+        return .{ .at = e.whole[0], .len = hi - e.whole[0], .text = "" };
+    }
+    return .{ .at = e.whole[0], .len = e.whole[1] - e.whole[0], .text = "" };
+}
+
 const testing = std.testing;
 
 test "json merge edits theirs in place" {
@@ -198,4 +215,28 @@ test "not an object is not json settings" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     try testing.expect(try parse(arena.allocator(), "[1, 2]") == null);
+}
+
+test "json: choices keep ours over a change and a key only theirs made" {
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const base =
+        \\{
+        \\  "a": 1,
+        \\  "x": true
+        \\}
+    ;
+    const theirs =
+        \\{
+        \\  "a": 1,
+        \\  "x": false,
+        \\  "b": 2
+        \\}
+    ;
+    var choices: std.array_hash_map.String(keyed.Choice) = .empty;
+    try choices.put(a, "x", .ours);
+    try choices.put(a, "b", .ours);
+    const r = (try keyed.merge(a, &format, base, base, theirs, .{ .choices = &choices })).?;
+    try testing.expectEqualStrings(base, r.text);
 }

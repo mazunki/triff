@@ -30,6 +30,7 @@ pub const Decider = struct {
         setting: *const fn (ptr: *anyopaque, rel: str, s: keyed.Setting) anyerror!Answer,
         whole: *const fn (ptr: *anyopaque, rel: str, c: plan.Conflict) anyerror!Answer,
         change: *const fn (ptr: *anyopaque, act: plan.Action, c: Change) anyerror!Answer,
+        every: *const fn (ptr: *anyopaque) bool,
     };
 };
 
@@ -44,7 +45,11 @@ pub const Always = struct {
     answer: Answer,
 
     pub fn decider(self: *Always) Decider {
-        return .{ .ptr = self, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change } };
+        return .{ .ptr = self, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change, .every = every } };
+    }
+
+    fn every(_: *anyopaque) bool {
+        return false;
     }
 
     fn begin(_: *anyopaque, _: str) anyerror!void {}
@@ -62,7 +67,7 @@ pub const Always = struct {
     }
 };
 
-fn settle(io: Io, a: Allocator, act: plan.Action, base: *const Side, ours: *const Side, theirs: *const Side, d: Decider) !?Resolved {
+fn settle(io: Io, a: Allocator, act: plan.Action, base: *const Side, ours: *const Side, theirs: *const Side, opts: plan.Options, d: Decider) !?Resolved {
     switch (act.what) {
         .added, .modified, .deleted, .renamed, .update, .merged, .disabled => {},
         else => return null,
@@ -79,11 +84,15 @@ fn settle(io: Io, a: Allocator, act: plan.Action, base: *const Side, ours: *cons
             else => c.theirs,
         };
     }
-    return switch (try d.vtable.change(d.ptr, act, c)) {
-        .quit => error.Quit,
-        .theirs => null,
-        .ours, .base, .skip => .keep,
+    // a moved config: the move is asked about before its settings
+    const by_setting: ?plan.Keyed = if (d.vtable.every(d.ptr)) if (act.written()) |w| w.keyed else null else null;
+    if (by_setting == null or act.old() != null) switch (try d.vtable.change(d.ptr, act, c)) {
+        .quit => return error.Quit,
+        .theirs => {},
+        .ours, .base, .skip => return .keep,
     };
+    const k = by_setting orelse return null;
+    return try bySetting(io, a, act.rel, act.old() orelse act.rel, k, base, ours, theirs, opts, d);
 }
 
 pub fn output(io: Io, a: Allocator, ours: *const Side, path: str) !Side {
@@ -117,7 +126,7 @@ pub fn decide(io: Io, a: Allocator, p: plan.Plan, base: *const Side, ours: *cons
     var out: Decisions = .empty;
     for (p.actions, 0..) |act, i| switch (act.what) {
         .both_modified, .both_added => |c| try out.put(a, i, try resolve(io, a, act.rel, c, base, ours, theirs, opts, decider)),
-        else => if (try settle(io, a, act, base, ours, theirs, decider)) |res| try out.put(a, i, res),
+        else => if (try settle(io, a, act, base, ours, theirs, opts, decider)) |res| try out.put(a, i, res),
     };
     return out;
 }
@@ -135,7 +144,7 @@ pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const
     for (p.actions) |act| {
         const res: Resolved = switch (act.what) {
             .both_modified, .both_added => |c| if (decider) |d| try resolve(io, a, act.rel, c, base, target, theirs, opts, d) else .leave,
-            else => if (decider) |d| try settle(io, a, act, base, target, theirs, d) orelse .leave else .leave,
+            else => if (decider) |d| try settle(io, a, act, base, target, theirs, opts, d) orelse .leave else .leave,
         };
         try perform(io, a, act, res, base, target, theirs);
     }
@@ -166,10 +175,10 @@ fn perform(io: Io, a: Allocator, act: plan.Action, res: Resolved, base: *const S
             if (d.old) |old| try remove(io, ours, ours.sub(old));
         },
         .renamed, .update => |m| {
-            if (m.merge) |w| try put(io, ours, dst, w.content) else try copy(io, theirs, act.rel, ours, dst);
+            if (res == .content) try put(io, ours, dst, res.content) else if (m.merge) |w| try put(io, ours, dst, w.content) else try copy(io, theirs, act.rel, ours, dst);
             try remove(io, ours, ours.sub(m.old));
         },
-        .merged => |w| try put(io, ours, dst, w.content),
+        .merged => |w| try put(io, ours, dst, if (res == .content) res.content else w.content),
         .both_modified, .both_added => |c| switch (res) {
             .leave => try leave(io, a, act.rel, c, ours, theirs),
             .keep => {},
@@ -182,20 +191,7 @@ fn perform(io: Io, a: Allocator, act: plan.Action, res: Resolved, base: *const S
 
 fn resolve(io: Io, a: Allocator, rel: str, c: plan.Conflict, base: *const Side, ours: *const Side, theirs: *const Side, opts: plan.Options, d: Decider) !Resolved {
     if (c.cause == .keyed and c.old == null) {
-        // per setting: each conflicting one decided, the file merged again with the answers
-        try d.vtable.begin(d.ptr, rel);
-        var choices: std.array_hash_map.String(keyed.Choice) = .empty;
-        for (c.cause.keyed.written.keyed.?.settings) |st| {
-            if (!st.conflict) continue;
-            try choices.put(a, st.key, switch (try d.vtable.setting(d.ptr, rel, st)) {
-                .quit => return error.Quit,
-                .skip => return .leave,
-                .ours => .ours,
-                .theirs => .theirs,
-                .base => .base,
-            });
-        }
-        return .{ .content = try plan.remerge(io, a, base, ours, theirs, rel, opts, &choices) };
+        return (try bySetting(io, a, rel, rel, c.cause.keyed.written.keyed.?, base, ours, theirs, opts, d)) orelse .leave;
     }
     return switch (try d.vtable.whole(d.ptr, rel, c)) {
         .quit => error.Quit,
@@ -204,6 +200,29 @@ fn resolve(io: Io, a: Allocator, rel: str, c: plan.Conflict, base: *const Side, 
         .theirs => .theirs,
         .base => .base,
     };
+}
+
+fn bySetting(io: Io, a: Allocator, rel: str, was: str, k: plan.Keyed, base: *const Side, ours: *const Side, theirs: *const Side, opts: plan.Options, d: Decider) !?Resolved {
+    const every = d.vtable.every(d.ptr);
+    try d.vtable.begin(d.ptr, rel);
+    var choices: std.array_hash_map.String(keyed.Choice) = .empty;
+    var all_ours = true;
+    for (k.settings) |st| {
+        // ours' own changes aren't theirs to take
+        if (!st.conflict and !(every and !keyed.eqlOpt(st.merged, st.ours))) continue;
+        const choice: keyed.Choice = switch (try d.vtable.setting(d.ptr, rel, st)) {
+            .quit => return error.Quit,
+            .skip => return null,
+            .ours => .ours,
+            .theirs => .theirs,
+            .base => .base,
+        };
+        if (choice != .ours) all_ours = false;
+        try choices.put(a, st.key, choice);
+    }
+    // all ours: keep ours' own layout rather than rebuilding it on theirs
+    if (every and all_ours and choices.count() > 0 and std.mem.eql(u8, rel, was)) return .keep;
+    return .{ .content = try plan.remerge(io, a, base, ours, theirs, rel, was, opts, &choices) };
 }
 
 fn leave(io: Io, a: Allocator, rel: str, c: plan.Conflict, ours: *const Side, theirs: *const Side) !void {

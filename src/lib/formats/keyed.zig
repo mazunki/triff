@@ -27,6 +27,7 @@ pub const Format = struct {
     extensions: []const str,
     parse: *const fn (Allocator, str) anyerror!?Doc,
     insert: *const fn (Allocator, into: *const Doc, from: *const Doc, key: str) anyerror!?Edit,
+    remove: *const fn (doc: *const Doc, key: str) ?Edit,
 
     pub fn matches(f: *const Format, rel: str) bool {
         for (f.extensions) |ext| if (std.mem.endsWith(u8, rel, ext)) return true;
@@ -127,7 +128,15 @@ pub fn merge(a: Allocator, f: *const Format, base: str, ours: str, theirs: str, 
         const oe = kv.value_ptr.*;
         if (isVersionStamp(k)) continue;
         const be = B.entries.get(k);
-        if (be) |b| if (eql(b.value, oe.value)) continue;
+        if (be) |b| if (eql(b.value, oe.value)) {
+            // theirs' change stands unless the choices keep ours
+            if (keepsOurs(opts, k)) {
+                if (T.entries.get(k)) |t| {
+                    if (!eql(t.value, oe.value)) try edits.append(a, .{ .at = t.span[0], .len = t.span[1] - t.span[0], .text = O.text[oe.span[0]..oe.span[1]] });
+                } else if (try f.insert(a, &T, &O, k)) |e| try edits.append(a, e);
+            }
+            continue;
+        };
 
         var te = T.entries.get(k);
         var moved = false;
@@ -194,6 +203,15 @@ pub fn merge(a: Allocator, f: *const Format, base: str, ours: str, theirs: str, 
         try edits.append(a, .{ .at = t.span[0], .len = t.span[1] - t.span[0], .text = O.text[oe.span[0]..oe.span[1]] });
     }
 
+    // new in theirs: dropped only if the choices keep ours
+    var tit = T.entries.iterator();
+    while (tit.next()) |kv| {
+        const k = kv.key_ptr.*;
+        if (O.entries.contains(k) or B.entries.contains(k) or claimed.contains(k)) continue;
+        if (!keepsOurs(opts, k)) continue;
+        if (f.remove(&T, k)) |e| try edits.append(a, e);
+    }
+
     const text = try applyEdits(a, T.text, edits.items);
     const M = try f.parse(a, text) orelse Doc{ .text = text };
     return .{
@@ -202,6 +220,17 @@ pub fn merge(a: Allocator, f: *const Format, base: str, ours: str, theirs: str, 
         .settings = try interesting(a, &B, &O, &T, &M, &conflicts),
         .conflicts = conflicts.count(),
     };
+}
+
+// base and ours agree on these keys, so either means ours
+fn keepsOurs(opts: Options, key: str) bool {
+    const cs = opts.choices orelse return false;
+    return (cs.get(key) orelse return false) != .theirs;
+}
+
+pub fn removeLines(doc: *const Doc, key: str) ?Edit {
+    const e = doc.entries.get(key) orelse return null;
+    return .{ .at = e.whole[0], .len = e.whole[1] - e.whole[0], .text = "" };
 }
 
 fn applyEdits(a: Allocator, text: str, edits: []Edit) ![]u8 {

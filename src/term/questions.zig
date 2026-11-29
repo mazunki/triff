@@ -66,7 +66,7 @@ pub const Questions = struct {
     }
 
     pub fn decider(q: *Questions) m.apply.Decider {
-        return .{ .ptr = q, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change } };
+        return .{ .ptr = q, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change, .every = asksEvery } };
     }
 
     fn from(ptr: *anyopaque) *Questions {
@@ -81,6 +81,10 @@ pub const Questions = struct {
             'q' => .quit,
             else => .skip,
         };
+    }
+
+    fn asksEvery(ptr: *anyopaque) bool {
+        return from(ptr).every;
     }
 
     fn begin(ptr: *anyopaque, rel: str) anyerror!void {
@@ -110,7 +114,9 @@ pub const Questions = struct {
             try p.chip(pal.value, row[2], row[3] orelse "");
         }
         try p.raw("\n");
-        return answer(q.tty.letter(try p.choices(" file", 'o'), "otbsq", 'o'));
+        // conflicts default to ours, changes only theirs made to theirs
+        const default: u8 = if (st.conflict) 'o' else 't';
+        return answer(q.tty.letter(try p.choices(" file", default), "otbsq", default));
     }
 
     fn change(ptr: *anyopaque, act: m.plan.Action, c: m.apply.Change) anyerror!m.apply.Answer {

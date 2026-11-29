@@ -56,10 +56,11 @@ pub fn keptSettings(c: *Ctx, rel: str) !?plan.Keyed {
     return .{ .notes = notes.items, .settings = settings.items };
 }
 
-pub fn remerge(io: Io, a: Allocator, base: *const Side, ours: *const Side, theirs: *const Side, rel: str, opts: plan.Options, choices: *const std.array_hash_map.String(keyed.Choice)) !str {
+// `was` is where ours and base have it, if it moved
+pub fn remerge(io: Io, a: Allocator, base: *const Side, ours: *const Side, theirs: *const Side, rel: str, was: str, opts: plan.Options, choices: *const std.array_hash_map.String(keyed.Choice)) !str {
     const fmt = formats.forPath(rel).?;
-    const b = if (base.has(rel)) try base.read(io, a, rel) else "";
-    const m = try keyed.merge(a, fmt, b, try ours.read(io, a, rel), try theirs.read(io, a, rel), .{
+    const b = if (base.has(was)) try base.read(io, a, was) else if (base.has(rel)) try base.read(io, a, rel) else "";
+    const m = try keyed.merge(a, fmt, b, try ours.read(io, a, was), try theirs.read(io, a, rel), .{
         .drop_new_keys = opts.drop_new_keys,
         .prefer = opts.prefer,
         .choices = choices,
