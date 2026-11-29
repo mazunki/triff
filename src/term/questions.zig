@@ -32,7 +32,7 @@ const Paint = struct {
         try p.raw(try std.fmt.allocPrint(p.a, "\x1b[1m{s}\x1b[0m", .{s}));
     }
 
-    fn choices(p: *Paint, skip: str, default: u8) !str {
+    fn choices(p: *Paint, skip: str, default: u8, expand: bool) !str {
         const pal = p.pal orelse theme.palette(.light);
         try p.raw("  keep [");
         try p.fg(pal.plus_number, "o");
@@ -43,6 +43,10 @@ const Paint = struct {
         try p.raw("]ase, [");
         try p.fg(pal.comment, "s");
         try p.raw(try std.fmt.allocPrint(p.a, "]kip{s}, [", .{skip}));
+        if (expand) {
+            try p.fg(pal.comment, "e");
+            try p.raw("]xpand, [");
+        }
         try p.fg(pal.comment, "q");
         try p.raw(try std.fmt.allocPrint(p.a, "]uit? ({c}) ", .{default}));
         return p.out.items;
@@ -117,7 +121,7 @@ pub const Questions = struct {
         try p.raw("\n");
         // conflicts default to ours, changes only theirs made to theirs
         const default: u8 = if (st.conflict) 'o' else 't';
-        return answer(q.tty.letter(try p.choices(" file", default), "otbsq", default));
+        return answer(q.tty.letter(try p.choices(" file", default, false), "otbsq", default));
     }
 
     fn change(ptr: *anyopaque, act: m.plan.Action, c: m.apply.Change) anyerror!m.apply.Answer {
@@ -207,14 +211,27 @@ pub const Questions = struct {
         return out.written();
     }
 
-    fn whole(ptr: *anyopaque, rel: str, c: m.plan.Conflict) anyerror!m.apply.Answer {
+    fn whole(ptr: *anyopaque, rel: str, c: m.plan.Conflict, sides: m.apply.Change) anyerror!m.apply.Answer {
         const q = from(ptr);
+        var head: Paint = .{ .a = q.a, .pal = q.palette };
+        try head.raw("\n");
+        try head.bold(rel);
+        try head.raw("  ");
+        try head.fg((q.palette orelse theme.palette(.light)).comment, switch (c.cause) {
+            .binary => "both changed, binary",
+            .text => |t| try std.fmt.allocPrint(q.a, "{d} conflicting change{s}", .{ t.count, if (t.count == 1) "" else "s" }),
+            .keyed => |k| try std.fmt.allocPrint(q.a, "{d} setting{s} both changed", .{ k.count, if (k.count == 1) "" else "s" }),
+        });
+        try head.raw("\n");
+        try q.counts(&head, rel, sides);
+        q.tty.write(head.out.items);
+
         var p: Paint = .{ .a = q.a, .pal = q.palette };
-        try p.raw("\n");
-        try p.bold(rel);
-        try p.raw("  ");
-        try p.fg((q.palette orelse theme.palette(.light)).comment, try report.conflictLine(q.a, rel, c));
-        try p.raw("\n");
-        return answer(q.tty.letter(try p.choices("", 's'), "otbsq", 's'));
+        const prompt = try p.choices("", 's', true);
+        while (true) {
+            const ch = q.tty.letter(prompt, "otbseq", 's');
+            if (ch != 'e') return answer(ch);
+            q.tty.write(try q.shown(rel, sides.ours, sides.theirs));
+        }
     }
 };

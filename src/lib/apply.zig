@@ -28,7 +28,7 @@ pub const Decider = struct {
     pub const VTable = struct {
         begin: *const fn (ptr: *anyopaque, rel: str) anyerror!void,
         setting: *const fn (ptr: *anyopaque, rel: str, s: keyed.Setting) anyerror!Answer,
-        whole: *const fn (ptr: *anyopaque, rel: str, c: plan.Conflict) anyerror!Answer,
+        whole: *const fn (ptr: *anyopaque, rel: str, c: plan.Conflict, sides: Change) anyerror!Answer,
         change: *const fn (ptr: *anyopaque, act: plan.Action, c: Change) anyerror!Answer,
         every: *const fn (ptr: *anyopaque) bool,
     };
@@ -58,7 +58,7 @@ pub const Always = struct {
         return @as(*Always, @ptrCast(@alignCast(ptr))).answer;
     }
 
-    fn whole(ptr: *anyopaque, _: str, _: plan.Conflict) anyerror!Answer {
+    fn whole(ptr: *anyopaque, _: str, _: plan.Conflict, _: Change) anyerror!Answer {
         return @as(*Always, @ptrCast(@alignCast(ptr))).answer;
     }
 
@@ -193,7 +193,13 @@ fn resolve(io: Io, a: Allocator, rel: str, c: plan.Conflict, base: *const Side, 
     if (c.cause == .keyed and c.old == null) {
         return (try bySetting(io, a, rel, rel, c.cause.keyed.written.keyed.?, base, ours, theirs, opts, d)) orelse .leave;
     }
-    return switch (try d.vtable.whole(d.ptr, rel, c)) {
+    const was = c.old orelse rel;
+    const sides: Change = .{
+        .base = try readOpt(io, a, base, was) orelse try readOpt(io, a, base, rel),
+        .ours = try readOpt(io, a, ours, was),
+        .theirs = try readOpt(io, a, theirs, rel),
+    };
+    return switch (try d.vtable.whole(d.ptr, rel, c, sides)) {
         .quit => error.Quit,
         .skip => .leave,
         .ours => .keep,
