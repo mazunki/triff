@@ -18,7 +18,8 @@ const defaults =
     \\[tri]
     \\    # delta: coloured like delta; unified: plain diffs
     \\    style = delta
-    \\    # colours for a light or dark terminal; auto: delta's light/dark if set, else the terminal is asked
+    \\    # colours for a light or dark terminal, or terminal: its own 16 colours, so its scheme decides;
+    \\    # auto: delta's light/dark if set, else the terminal is asked
     \\    theme = auto
     \\    # settle conflicts without asking: ours, theirs or base; none: as ask says
     \\    prefer = none

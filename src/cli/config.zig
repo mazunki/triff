@@ -6,7 +6,7 @@ const xdg = @import("vex").xdg;
 const Rgb = @import("tri").theme.Rgb;
 
 pub const Style = enum { delta, unified };
-pub const ThemeChoice = enum { auto, light, dark };
+pub const ThemeChoice = enum { auto, light, dark, terminal };
 
 pub const Colours = struct {
     minus_bg: ?Rgb = null,

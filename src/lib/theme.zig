@@ -1,9 +1,10 @@
 const std = @import("std");
 const str = []const u8;
 
-pub const Theme = enum { light, dark };
+pub const Theme = enum { light, dark, terminal };
 
-pub const Rgb = struct { r: u8, g: u8, b: u8 };
+// `ansi`: one of the terminal's own 16 colours instead, so its colour scheme decides
+pub const Rgb = struct { r: u8 = 0, g: u8 = 0, b: u8 = 0, ansi: ?u8 = null };
 
 pub const Palette = struct {
     minus_bg: Rgb,
@@ -22,7 +23,13 @@ pub const Palette = struct {
     number: Rgb,
     minus_number: Rgb,
     plus_number: Rgb,
+    // text on a tinted row in the terminal's default colour: its red and green don't suit every hue
+    plain_rows: bool = false,
 };
+
+fn ansi(n: u8) Rgb {
+    return .{ .ansi = n };
+}
 
 fn hex(comptime s: str) Rgb {
     return .{
@@ -70,6 +77,25 @@ pub fn palette(t: Theme) Palette {
             .number = hex("#6b6b6b"),
             .minus_number = hex("#e06c75"),
             .plus_number = hex("#98c379"),
+        },
+        .terminal => .{
+            .minus_bg = ansi(1),
+            .minus_emph = ansi(9),
+            .plus_bg = ansi(2),
+            .plus_emph = ansi(10),
+            .theirs_bg = ansi(4),
+            .theirs_emph = ansi(12),
+            .muted_bg = ansi(8),
+            .comment = ansi(8),
+            .key = ansi(5),
+            .value = ansi(6),
+            .frame = ansi(4),
+            .warn = ansi(3),
+            .separator = ansi(4),
+            .number = ansi(8),
+            .minus_number = ansi(1),
+            .plus_number = ansi(2),
+            .plain_rows = true,
         },
     };
 }

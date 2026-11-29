@@ -5,8 +5,8 @@ const keyed = @import("tri").formats.keyed;
 const text = @import("vex").term;
 const Look = @import("delta.zig").Look;
 const Rgb = @import("tri").theme.Rgb;
-const fg = text.fg;
-const bg = text.bg;
+const fg = @import("../colour.zig").fg;
+const bg = @import("../colour.zig").bg;
 const cols = text.cols;
 const reset = text.reset;
 

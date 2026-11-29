@@ -22,14 +22,14 @@ pub fn look(ctx: *Context, parsed: *const cliparse.ParsedArgs, t: std.Io.Termina
     const s = ctx.settings;
     if (t.mode != .escape_codes or s.style == .unified) return null;
     const choice = parsed.flagEnum("theme", config.ThemeChoice) orelse .auto;
-    const bg: vex.term.Background = switch (if (choice == .auto) s.theme else choice) {
+    const th: m.theme.Theme = switch (if (choice == .auto) s.theme else choice) {
         .light => .light,
         .dark => .dark,
-        .auto => vex.term.background(ctx.env, "TRI_THEME"),
-    };
-    const th: m.theme.Theme = switch (bg) {
-        .light => .light,
-        .dark => .dark,
+        .terminal => .terminal,
+        .auto => switch (vex.term.background(ctx.env, "TRI_THEME")) {
+            .light => .light,
+            .dark => .dark,
+        },
     };
     var pal = m.theme.palette(th);
     inline for (@typeInfo(config.Colours).@"struct".field_names) |name| {
@@ -81,7 +81,7 @@ pub fn grouped(comptime f: cliparse.Flag, comptime group: []const u8) cliparse.F
     out.group = group;
     return out;
 }
-pub const theme_flag: cliparse.Flag = .{ .name = "theme", .value = cliparse.choicesOf(config.ThemeChoice), .summary = "colours for a light or dark terminal (default auto: the config, else ask the terminal)" };
+pub const theme_flag: cliparse.Flag = .{ .name = "theme", .value = cliparse.choicesOf(config.ThemeChoice), .default = "auto", .summary = "light or dark colours, or the terminal's own", .description = "colours for a light or dark terminal, or the terminal's own 16; auto takes the config, else asks the terminal" };
 
 pub const Ask = enum { auto, always, never };
 pub const Write = enum { after, along };

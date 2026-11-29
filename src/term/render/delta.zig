@@ -5,8 +5,8 @@ const diff = @import("tri").diff;
 const theme = @import("tri").theme;
 const text = @import("vex").term;
 const Rgb = theme.Rgb;
-const fg = text.fg;
-const bg = text.bg;
+const fg = @import("../colour.zig").fg;
+const bg = @import("../colour.zig").bg;
 const cols = text.cols;
 const reset = text.reset;
 
@@ -193,7 +193,7 @@ fn line(a: Allocator, w: *std.Io.Writer, r: Row, look: Look, usable: usize) !voi
         const emph = if (r.emph) |e| i >= e[0] and i < e[1] else false;
         const now: struct { Class, bool } = .{ cs[i], emph };
         if (prev == null or prev.?[0] != now[0] or prev.?[1] != now[1]) {
-            switch (now[0]) {
+            if (base != null and pal.plain_rows) try w.writeAll(text.default_fg) else switch (now[0]) {
                 .plain => try w.writeAll(text.default_fg),
                 .comment => try fg(w, pal.comment),
                 .key => try fg(w, pal.key),

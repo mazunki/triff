@@ -7,6 +7,7 @@ const theme = m.theme;
 const Tty = @import("tty.zig").Tty;
 const render = @import("render.zig");
 const report = @import("report.zig");
+const colour = @import("colour.zig");
 
 const Paint = struct {
     a: Allocator,
@@ -19,12 +20,15 @@ const Paint = struct {
 
     fn fg(p: *Paint, c: theme.Rgb, s: str) !void {
         if (p.pal == null) return p.raw(s);
-        try p.raw(try std.fmt.allocPrint(p.a, "\x1b[38;2;{d};{d};{d}m{s}\x1b[0m", .{ c.r, c.g, c.b, s }));
+        var buf: [32]u8 = undefined;
+        try p.raw(try std.fmt.allocPrint(p.a, "{s}{s}\x1b[0m", .{ colour.code(&buf, c, false), s }));
     }
 
     fn chip(p: *Paint, fore: theme.Rgb, back: theme.Rgb, s: str) !void {
         if (p.pal == null) return p.raw(s);
-        try p.raw(try std.fmt.allocPrint(p.a, "\x1b[38;2;{d};{d};{d}m\x1b[48;2;{d};{d};{d}m{s}\x1b[0m", .{ fore.r, fore.g, fore.b, back.r, back.g, back.b, s }));
+        var f: [32]u8 = undefined;
+        var b: [32]u8 = undefined;
+        try p.raw(try std.fmt.allocPrint(p.a, "{s}{s}{s}\x1b[0m", .{ colour.code(&f, fore, false), colour.code(&b, back, true), s }));
     }
 
     fn bold(p: *Paint, s: str) !void {
