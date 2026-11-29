@@ -5,8 +5,8 @@
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .vex = .{
-            .url = "git+https://github.com/mazunki/zig-vex#dae74898d5a8dc2adac3f519d244656e41157b72",
-            .hash = "vex-0.1.0-_Ix98LjHAABQ_AuwUcZ33MvMDn00pqPdh9aMIfj2W8CY",
+            .url = "git+https://github.com/mazunki/zig-vex#8520c6e1403b1f83006f78b9bfebb76789f2b9a9",
+            .hash = "vex-0.1.0-_Ix98LfVAABqaW6zKT1aBdSXWC1yN0gnn0l5Smm6XnV1",
         },
     },
     .paths = .{

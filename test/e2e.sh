@@ -36,25 +36,25 @@ for case in three two; do
     cd "$work/$case"
     b=""
     [ -d base ] && b="-b base"
-    run "$case-plan" compare --color never $b ours theirs
-    run "$case-plan-color" compare --color always --theme light $b ours theirs
-    run "$case-plan-all" compare --all-values --color always --theme dark $b ours theirs
-    run "$case-plan-summary" compare --summarize-min 3 --color never $b ours theirs
+    run "$case-plan" compare --color=never $b ours theirs
+    run "$case-plan-color" compare --color=always --theme light $b ours theirs
+    run "$case-plan-all" compare --all-values --color=always --theme dark $b ours theirs
+    run "$case-plan-summary" compare --summarize-min 3 --color=never $b ours theirs
     for p in ours theirs base; do
         rm -rf merged
-        run "$case-apply-$p" merge --prefer "$p" --color never -o merged $b ours theirs
+        run "$case-apply-$p" merge --prefer "$p" --color=never -o merged $b ours theirs
         dump "$case-tree-$p" merged
     done
     rm -rf merged
-    run "$case-apply-undecided" merge --color never -o merged $b ours theirs
+    run "$case-apply-undecided" merge --color=never -o merged $b ours theirs
     dump "$case-tree-undecided" merged
     cd "$work"
 done
 
 cd "$work/three"
-run diff-plain diff --color never -b base -f notes.txt ours theirs
-run diff-color diff --color always --theme light -b base -f config/m.cfg ours theirs
-run diff-y diff -y -W 80 --color never -b base -f changed.txt ours theirs
+run diff-plain diff --color=never -b base -f notes.txt ours theirs
+run diff-color diff --color=always --theme light -b base -f config/m.cfg ours theirs
+run diff-y diff -y -W 80 --color=never -b base -f changed.txt ours theirs
 
 if [ "$update" = --update ]; then
     rm -rf "$here/expected"
