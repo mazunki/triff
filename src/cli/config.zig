@@ -42,6 +42,7 @@ pub const Settings = struct {
     plain: ?bool = null,
     orig_file: ?bool = null,
     orig_suffix: ?str = null,
+    backup: ?str = null,
 };
 
 const Entry = struct {
@@ -108,6 +109,7 @@ pub fn load(io: Io, a: Allocator, env: *const std.process.Environ.Map) !Settings
         if (std.mem.eql(u8, k, "plain")) s.plain = boolean(e.value) orelse s.plain;
         if (std.mem.eql(u8, k, "orig-file")) s.orig_file = boolean(e.value) orelse s.orig_file;
         if (std.mem.eql(u8, k, "orig-suffix")) s.orig_suffix = e.value;
+        if (std.mem.eql(u8, k, "backup")) s.backup = e.value;
     };
     return s;
 }

@@ -131,16 +131,14 @@ pub fn decide(io: Io, a: Allocator, p: plan.Plan, base: *const Side, ours: *cons
     return out;
 }
 
-// the plan into `target`, conflicts as `decisions` says; returns the backup location
-pub fn write(io: Io, a: Allocator, p: plan.Plan, decisions: *const Decisions, base: *const Side, target: *const Side, theirs: *const Side, keep_backup: bool) !?str {
-    const bak = if (keep_backup) try backupFor(io, a, p, target) else null;
+pub fn write(io: Io, a: Allocator, p: plan.Plan, decisions: *const Decisions, base: *const Side, target: *const Side, theirs: *const Side, bak: ?str) !void {
+    if (bak) |path| try backup(io, a, p, target, path);
     for (p.actions, 0..) |act, i| try perform(io, a, act, decisions.get(i) orelse .leave, base, target, theirs);
-    return bak;
 }
 
 // what's answered is written before the next question
-pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const Side, theirs: *const Side, opts: plan.Options, decider: ?Decider, keep_backup: bool) !?str {
-    const bak = if (keep_backup) try backupFor(io, a, p, target) else null;
+pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const Side, theirs: *const Side, opts: plan.Options, decider: ?Decider, bak: ?str) !void {
+    if (bak) |path| try backup(io, a, p, target, path);
     for (p.actions) |act| {
         const res: Resolved = switch (act.what) {
             .both_modified, .both_added => |c| if (decider) |d| try resolve(io, a, act.rel, c, base, target, theirs, opts, d) else .leave,
@@ -148,18 +146,10 @@ pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const
         };
         try perform(io, a, act, res, base, target, theirs);
     }
-    return bak;
 }
 
 fn readOpt(io: Io, a: Allocator, side: *const Side, rel: str) !?str {
     return if (side.has(rel)) try side.read(io, a, rel) else null;
-}
-
-fn backupFor(io: Io, a: Allocator, p: plan.Plan, ours: *const Side) !str {
-    const stamp = @divFloor(Io.Clock.now(.real, io).toMilliseconds(), 1000);
-    const bak = try std.fmt.allocPrint(a, "{s}.bak-{d}", .{ std.mem.trimEnd(u8, ours.path, "/"), stamp });
-    try backup(io, a, p, ours, bak);
-    return bak;
 }
 
 fn perform(io: Io, a: Allocator, act: plan.Action, res: Resolved, base: *const Side, ours: *const Side, theirs: *const Side) !void {

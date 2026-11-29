@@ -117,9 +117,10 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
         else => return err,
     };
 
-    const bak = switch (when) {
-        .after => try m.apply.write(ctx.io, ctx.arena, p, &decisions, &s.base, &target, &s.theirs, out_path == null),
-        .along => m.apply.run(ctx.io, ctx.arena, p, &s.base, &target, &s.theirs, opts, decider, out_path == null) catch |err| switch (err) {
+    const bak = if (out_path == null) try output.backup(ctx, parsed, s.ours.path) else null;
+    switch (when) {
+        .after => try m.apply.write(ctx.io, ctx.arena, p, &decisions, &s.base, &target, &s.theirs, bak),
+        .along => m.apply.run(ctx.io, ctx.arena, p, &s.base, &target, &s.theirs, opts, decider, bak) catch |err| switch (err) {
             error.Quit => {
                 try w.writeAll("\nquit; what was answered before is written\n");
                 try w.flush();
@@ -127,7 +128,11 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
             },
             else => return err,
         },
-    };
-    if (bak) |b| try w.print("\napplied; what it replaced is in {s}\n", .{b}) else try w.print("\nwritten to {s}; {s} untouched\n", .{ out_path.?, s.ours.path });
+    }
+    if (out_path) |o| {
+        try w.print("\nwritten to {s}; {s} untouched\n", .{ o, s.ours.path });
+    } else if (bak) |b| {
+        try w.print("\napplied; what it replaced is in {s}\n", .{b});
+    } else try w.writeAll("\napplied\n");
     try w.flush();
 }

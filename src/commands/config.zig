@@ -27,6 +27,9 @@ const defaults =
     \\    ask = auto
     \\    # after: write once every conflict is settled; along: write as you answer
     \\    write = after
+    \\    # tri merge keeps what it replaces under this name (as --backup); none: no backup.
+    \\    # {path} (ours as given), {name} (its file name), {timestamp} (UTC, 20261129T183512Z), {epoch}
+    \\    backup = none
     \\    # without -b, ours with this suffix is the base when it's there (foo.orig, dir.orig/)
     \\    orig-file = true
     \\    orig-suffix = .orig
@@ -120,6 +123,7 @@ fn effective(ctx: *Context, w: *Io.Writer) !void {
     try line(w, "prefer", s.prefer orelse "none");
     try line(w, "ask", s.ask orelse "auto");
     try line(w, "write", s.write orelse "after");
+    try line(w, "backup", s.backup orelse "none");
     try line(w, "orig-file", if (s.orig_file orelse true) "true" else "false");
     try line(w, "orig-suffix", s.orig_suffix orelse ".orig");
     try line(w, "label", s.label orelse default_label);

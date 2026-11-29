@@ -109,6 +109,40 @@ fn names(comptime E: type) str {
     return out;
 }
 
+pub const default_backup = "{path}.bak-{timestamp}";
+
+pub fn backup(ctx: *Context, parsed: *const cliparse.ParsedArgs, ours: str) !?str {
+    const template = parsed.flagValue("backup") orelse ctx.settings.backup orelse return null;
+    if (std.mem.eql(u8, template, "none")) return null;
+    const secs: u64 = @intCast(@divFloor(std.Io.Clock.now(.real, ctx.io).toMilliseconds(), 1000));
+    const es: std.time.epoch.EpochSeconds = .{ .secs = secs };
+    const yd = es.getEpochDay().calculateYearDay();
+    const md = yd.calculateMonthDay();
+    const ds = es.getDaySeconds();
+    const stamp = try std.fmt.allocPrint(ctx.arena, "{d:0>4}{d:0>2}{d:0>2}T{d:0>2}{d:0>2}{d:0>2}Z", .{ yd.year, md.month.numeric(), md.day_index + 1, ds.getHoursIntoDay(), ds.getMinutesIntoHour(), ds.getSecondsIntoMinute() });
+    const path = std.mem.trimEnd(u8, ours, "/");
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < template.len) {
+        const fill: ?str = for ([_]struct { str, str }{
+            .{ "{path}", path },
+            .{ "{name}", std.fs.path.basename(path) },
+            .{ "{timestamp}", stamp },
+            .{ "{epoch}", try std.fmt.allocPrint(ctx.arena, "{d}", .{secs}) },
+        }) |p| {
+            if (std.mem.startsWith(u8, template[i..], p[0])) {
+                i += p[0].len;
+                break p[1];
+            }
+        } else null;
+        if (fill) |f| try out.appendSlice(ctx.arena, f) else {
+            try out.append(ctx.arena, template[i]);
+            i += 1;
+        }
+    }
+    return out.items;
+}
+
 pub fn options(ctx: *Context, parsed: *const cliparse.ParsedArgs) !m.plan.Options {
     var o: m.plan.Options = .{ .drop_new_keys = parsed.hasFlag("drop-new-keys"), .prefer = try prefer(ctx, parsed) orelse .ours };
     if (parsed.flagValue("disabled-suffix")) |s| o.disabled_suffix = s;
