@@ -37,22 +37,27 @@ pub const command: cliparse.Command = .{
 };
 
 fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
-    return run(Context.from(ctx_ptr), parsed, null);
+    return run(Context.from(ctx_ptr), parsed, .{});
 }
 
-// side_by_side: the default in place of the config's, for commands that differ
-pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, side_by_side: ?bool) !void {
+// for triff; a configured label still wins
+pub const Defaults = struct {
+    side_by_side: ?bool = null,
+    label: str = default_label,
+};
+
+pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, d: Defaults) !void {
     const s = try Sides.open(ctx, parsed, false);
 
     var buf: [8192]u8 = undefined;
     var out: Io.File.Writer = .init(.stdout(), ctx.io, &buf);
     const t = try output.terminal(ctx, parsed, &out.interface);
-    const sbs = parsed.flagBool("side-by-side") orelse side_by_side orelse ctx.settings.side_by_side;
+    const sbs = parsed.flagBool("side-by-side") orelse d.side_by_side orelse ctx.settings.side_by_side;
     const view: View = .{
         .t = t,
         .width = if (sbs) try parsed.flagInt("width", usize) orelse output.width(ctx) else null,
         .look = try output.look(ctx, parsed, t),
-        .label = ctx.settings.label orelse default_label,
+        .label = ctx.settings.label orelse d.label,
     };
     if (parsed.flagValue("file")) |rel| {
         try one(ctx, view, &s, rel);

@@ -11,6 +11,7 @@ pub const command: cliparse.Command = .{
     .flags = &.{
         .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor (omit for a two-way merge)" },
         .{ .name = "output", .short = 'o', .value = .path, .summary = "merge into this, asking about every change; ours stays untouched" },
+        .{ .name = "side-by-side", .short = 'y', .summary = "two columns (default); --no-side-by-side for one" },
         .{ .name = "width", .short = 'W', .value = .int, .hint = "cols", .summary = "line width (default: the terminal's)" },
         output.color_flag,
         output.theme_flag,
@@ -22,5 +23,5 @@ pub const command: cliparse.Command = .{
 fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
     const ctx = Context.from(ctx_ptr);
     if (parsed.flagValue("output") != null) return merging.run(ctx, parsed, .{ .write = true, .ask = .always });
-    return diff.run(ctx, parsed, true);
+    return diff.run(ctx, parsed, .{ .side_by_side = true, .label = "{path}" });
 }
