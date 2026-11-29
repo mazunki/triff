@@ -57,7 +57,7 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
     const list = parsed.flagBool("list") orelse (!write or ask != .always);
     try report.write(ctx.arena, t, p, try output.summary(ctx, parsed), look, list);
     if (!write) {
-        try w.writeAll("\ndry run; `tri merge` writes it\n");
+        try w.writeAll(if (parsed.hasFlag("dry-run")) "\ndry run; without -n it writes\n" else "\ndry run; `tri merge` writes it\n");
         return w.flush();
     }
     try w.flush();
