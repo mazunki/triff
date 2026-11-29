@@ -12,7 +12,10 @@ pub fn stat(c: *Ctx, rel: str, xs: *const Side, xr: ?str, ys: ?*const Side, yr: 
     const a = arena.allocator();
     const x: str = if (xs.has(xr)) try c.textIn(a, xs, xr.?) orelse return null else "";
     const y: str = if (ys != null and ys.?.has(yr)) try c.textIn(a, ys.?, yr.?) orelse return null else "";
+    return try between(a, rel, x, y);
+}
 
+pub fn between(a: std.mem.Allocator, rel: str, x: str, y: str) !Stat {
     if (formats.forPath(rel)) |fmt| if (try formats.keyed.changes(a, fmt, x, y)) |cs| {
         var st: Stat = .{};
         for (cs) |ch| {

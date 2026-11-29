@@ -1,4 +1,5 @@
 const std = @import("std");
+const str = []const u8;
 const Io = std.Io;
 const cliparse = @import("vex").cliparse;
 const m = @import("tri");
@@ -68,19 +69,33 @@ pub fn prefer(ctx: *Context, parsed: *const cliparse.ParsedArgs) !?m.formats.key
     };
 }
 
-pub const Ask = enum { first, along };
-
 pub const color_flag = vex.term.color_flag;
 pub const theme_flag: cliparse.Flag = .{ .name = "theme", .value = cliparse.choicesOf(config.ThemeChoice), .summary = "colours for a light or dark terminal (default auto: the config, else ask the terminal)" };
 
-// first: every question before anything is written; along: written as answered
+pub const Ask = enum { auto, always, never };
+pub const Write = enum { after, along };
+
 pub fn ask(ctx: *Context, parsed: *const cliparse.ParsedArgs) !Ask {
-    if (parsed.flagEnum("ask", Ask)) |v| return v;
-    const v = ctx.settings.ask orelse return .first;
-    return std.meta.stringToEnum(Ask, v) orelse {
-        std.log.err("[tri] ask takes first or along", .{});
+    return pick(Ask, parsed, "ask", ctx.settings.ask, .auto);
+}
+
+pub fn write(ctx: *Context, parsed: *const cliparse.ParsedArgs) !Write {
+    return pick(Write, parsed, "write", ctx.settings.write, .after);
+}
+
+fn pick(comptime E: type, parsed: *const cliparse.ParsedArgs, comptime key: str, configured: ?str, default: E) !E {
+    if (parsed.flagEnum(key, E)) |v| return v;
+    const v = configured orelse return default;
+    return std.meta.stringToEnum(E, v) orelse {
+        std.log.err("[tri] " ++ key ++ " takes {s}", .{comptime names(E)});
         return error.InvalidFlagValue;
     };
+}
+
+fn names(comptime E: type) str {
+    comptime var out: str = "";
+    for (@typeInfo(E).@"enum".field_names, 0..) |f, i| out = out ++ (if (i == 0) "" else ", ") ++ f;
+    return out;
 }
 
 pub fn options(ctx: *Context, parsed: *const cliparse.ParsedArgs) !m.plan.Options {

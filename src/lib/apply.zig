@@ -29,14 +29,22 @@ pub const Decider = struct {
         begin: *const fn (ptr: *anyopaque, rel: str) anyerror!void,
         setting: *const fn (ptr: *anyopaque, rel: str, s: keyed.Setting) anyerror!Answer,
         whole: *const fn (ptr: *anyopaque, rel: str, c: plan.Conflict) anyerror!Answer,
+        change: *const fn (ptr: *anyopaque, act: plan.Action, c: Change) anyerror!Answer,
     };
+};
+
+pub const Change = struct {
+    base: ?str = null,
+    ours: ?str = null,
+    theirs: ?str = null,
+    after: ?str = null,
 };
 
 pub const Always = struct {
     answer: Answer,
 
     pub fn decider(self: *Always) Decider {
-        return .{ .ptr = self, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole } };
+        return .{ .ptr = self, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change } };
     }
 
     fn begin(_: *anyopaque, _: str) anyerror!void {}
@@ -48,7 +56,35 @@ pub const Always = struct {
     fn whole(ptr: *anyopaque, _: str, _: plan.Conflict) anyerror!Answer {
         return @as(*Always, @ptrCast(@alignCast(ptr))).answer;
     }
+
+    fn change(_: *anyopaque, _: plan.Action, _: Change) anyerror!Answer {
+        return .theirs;
+    }
 };
+
+fn settle(io: Io, a: Allocator, act: plan.Action, base: *const Side, ours: *const Side, theirs: *const Side, d: Decider) !?Resolved {
+    switch (act.what) {
+        .added, .modified, .deleted, .renamed, .update, .merged, .disabled => {},
+        else => return null,
+    }
+    var c: Change = .{};
+    if (act.what != .disabled) {
+        const was = act.old() orelse act.rel;
+        c.ours = try readOpt(io, a, ours, was);
+        c.theirs = try readOpt(io, a, theirs, act.rel);
+        c.base = try readOpt(io, a, base, was) orelse try readOpt(io, a, base, act.rel);
+        c.after = switch (act.what) {
+            .merged => |w| w.content,
+            .renamed, .update => |m| if (m.merge) |w| w.content else c.theirs,
+            else => c.theirs,
+        };
+    }
+    return switch (try d.vtable.change(d.ptr, act, c)) {
+        .quit => error.Quit,
+        .theirs => null,
+        .ours, .base, .skip => .keep,
+    };
+}
 
 pub fn output(io: Io, a: Allocator, ours: *const Side, path: str) !Side {
     const cwd = Io.Dir.cwd();
@@ -81,7 +117,7 @@ pub fn decide(io: Io, a: Allocator, p: plan.Plan, base: *const Side, ours: *cons
     var out: Decisions = .empty;
     for (p.actions, 0..) |act, i| switch (act.what) {
         .both_modified, .both_added => |c| try out.put(a, i, try resolve(io, a, act.rel, c, base, ours, theirs, opts, decider)),
-        else => {},
+        else => if (try settle(io, a, act, base, ours, theirs, decider)) |res| try out.put(a, i, res),
     };
     return out;
 }
@@ -99,11 +135,15 @@ pub fn run(io: Io, a: Allocator, p: plan.Plan, base: *const Side, target: *const
     for (p.actions) |act| {
         const res: Resolved = switch (act.what) {
             .both_modified, .both_added => |c| if (decider) |d| try resolve(io, a, act.rel, c, base, target, theirs, opts, d) else .leave,
-            else => .leave,
+            else => if (decider) |d| try settle(io, a, act, base, target, theirs, d) orelse .leave else .leave,
         };
         try perform(io, a, act, res, base, target, theirs);
     }
     return bak;
+}
+
+fn readOpt(io: Io, a: Allocator, side: *const Side, rel: str) !?str {
+    return if (side.has(rel)) try side.read(io, a, rel) else null;
 }
 
 fn backupFor(io: Io, a: Allocator, p: plan.Plan, ours: *const Side) !str {
@@ -114,6 +154,7 @@ fn backupFor(io: Io, a: Allocator, p: plan.Plan, ours: *const Side) !str {
 }
 
 fn perform(io: Io, a: Allocator, act: plan.Action, res: Resolved, base: *const Side, ours: *const Side, theirs: *const Side) !void {
+    if (res == .keep) return;
     const dst = ours.sub(act.rel);
     switch (act.what) {
         .skipped, .kept, .deleted_by_us, .deleted_by_them => {},

@@ -40,6 +40,8 @@ pub const Kind = enum {
     }
 };
 
+pub const statBetween = counting.between;
+
 pub const Stat = struct {
     add: usize = 0,
     del: usize = 0,

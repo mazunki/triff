@@ -13,7 +13,7 @@ pub const flags: []const cliparse.Flag = &.{
     .{ .name = "verbose", .short = 'v', .summary = "list every file and every value (--summarize none --all-values)" },
     .{ .name = "all-values", .summary = "setting rows show every side's value, repeats struck too" },
     .{ .name = "line-numbers", .summary = "line numbers in diffs (default: delta's line-numbers)" },
-    .{ .name = "prefer", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .summary = "settle conflicts this way instead of asking (none: ask)" },
+    .{ .name = "prefer", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .summary = "settle conflicts this way instead of asking (default none)" },
     .{ .name = "summarize", .value = .text, .hint = "kinds|none|all", .summary = "kinds that collapse per directory (default: added,modified,deleted,update,renamed,kept)" },
     .{ .name = "summarize-min", .value = .int, .summary = "files a directory needs to collapse (default 20)" },
     .{ .name = "summarize-depth", .value = .int, .summary = "path components a group is named by (default 3)" },
@@ -31,6 +31,7 @@ pub const sides: []const cliparse.Positional = &.{
 };
 
 pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
+    const ask = try output.ask(ctx, parsed);
     if (write and parsed.flagValue("output") == null and m.archive.isZip(parsed.positional(0).?)) {
         std.log.err("can't write into a zip; give -o for where the result goes", .{});
         return error.MissingFlagValue;
@@ -48,32 +49,38 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void
     try t.setColor(.bold);
     try w.print("{s} merge of {s} into {s}\n", .{ mode, s.theirs.path, s.ours.path });
     try t.setColor(.reset);
-    try report.write(ctx.arena, t, p, try output.summary(ctx, parsed), look);
+    // --ask always shows each change as it asks
+    const list = parsed.flagBool("list") orelse (!write or ask != .always);
+    try report.write(ctx.arena, t, p, try output.summary(ctx, parsed), look, list);
     if (!write) {
         try w.writeAll("\ndry run; `tri merge` writes it\n");
         return w.flush();
     }
     try w.flush();
 
-    // who settles conflicts: --prefer, else the terminal if there is one, else nobody yet
+    // --ask always asks about everything, --prefer or not
     var always: m.apply.Always = undefined;
     var questions: ?Questions = null;
     defer if (questions) |*q| q.close();
-    const decider: ?m.apply.Decider = if (try output.prefer(ctx, parsed)) |choice| blk: {
+    const preferred = if (ask == .always) null else try output.prefer(ctx, parsed);
+    const decider: ?m.apply.Decider = if (preferred) |choice| blk: {
         always = .{ .answer = switch (choice) {
             .ours => .ours,
             .theirs => .theirs,
             .base => .base,
         } };
         break :blk always.decider();
-    } else if (Questions.open(ctx.arena, if (look) |l| l.palette else null)) |q| blk: {
+    } else if (ask == .never) null else if (Questions.open(ctx.arena, look, ask == .always)) |q| blk: {
         questions = q;
         break :blk questions.?.decider();
+    } else if (ask == .always) {
+        std.log.err("--ask always, but there is no terminal to ask on", .{});
+        return error.NoTerminal;
     } else null;
 
-    const ask = try output.ask(ctx, parsed);
+    const when = try output.write(ctx, parsed);
     var decisions: m.apply.Decisions = .empty;
-    if (ask == .first) if (decider) |d| {
+    if (when == .after) if (decider) |d| {
         decisions = m.apply.decide(ctx.io, ctx.arena, p, &s.base, &s.ours, &s.theirs, opts, d) catch |err| switch (err) {
             error.Quit => {
                 try w.writeAll("\nquit; nothing written\n");
@@ -94,8 +101,8 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void
         else => return err,
     };
 
-    const bak = switch (ask) {
-        .first => try m.apply.write(ctx.io, ctx.arena, p, &decisions, &s.base, &target, &s.theirs, out_path == null),
+    const bak = switch (when) {
+        .after => try m.apply.write(ctx.io, ctx.arena, p, &decisions, &s.base, &target, &s.theirs, out_path == null),
         .along => m.apply.run(ctx.io, ctx.arena, p, &s.base, &target, &s.theirs, opts, decider, out_path == null) catch |err| switch (err) {
             error.Quit => {
                 try w.writeAll("\nquit; what was answered before is written\n");

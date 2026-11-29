@@ -132,6 +132,16 @@ pub fn conflictLine(a: Allocator, rel: str, c: plan.Conflict) !str {
     };
 }
 
+pub fn actionLine(a: Allocator, act: plan.Action) !str {
+    var out: std.ArrayList(u8) = .empty;
+    try out.appendSlice(a, try joined(a, parts(act)));
+    try out.append(a, ' ');
+    try out.appendSlice(a, act.rel);
+    if (act.old()) |old| try out.print(a, " (was {s})", .{old});
+    for (try reasons(a, act)) |r| try out.print(a, "\n    {s}", .{r});
+    return out.items;
+}
+
 fn reasons(a: Allocator, act: plan.Action) ![]const str {
     var out: std.ArrayList(str) = .empty;
     switch (act.what) {
@@ -232,7 +242,7 @@ fn collapsible(a: Allocator, s: Summary, act: plan.Action) !bool {
     return s.kinds.contains(act.kind()) and act.written() == null and act.settings() == null and (try reasons(a, act)).len == 0;
 }
 
-pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?render.Look) !void {
+pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?render.Look, list: bool) !void {
     const w = t.writer;
     const Count = struct { parts: []const plan.Kind, n: usize };
     var counts: std.array_hash_map.String(Count) = .empty;
@@ -256,6 +266,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
         const ps = parts(act);
         const cgop = try counts.getOrPut(a, try joined(a, ps));
         if (cgop.found_existing) cgop.value_ptr.n += 1 else cgop.value_ptr.* = .{ .parts = ps, .n = 1 };
+        if (!list) continue;
 
         if (try collapsible(a, summary, act)) if (summary.group(act.rel)) |dir| {
             const key = try std.fmt.allocPrint(a, "{t} {s}", .{ act.kind(), dir });
@@ -313,25 +324,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
                 try w.writeAll("\n");
             }
         }
-        if (act.written()) |wr| {
-            const before = wr.before;
-            const after = wr.content;
-            const changed = if (formats.forPath(act.rel)) |fmt| try keyed.changes(a, fmt, before, after) else null;
-            if (changed) |cs| {
-                for (cs) |c| {
-                    if (c.before) |v| try keyLine(a, t, indent, '-', .red, c.key, v);
-                    if (c.after) |v| try keyLine(a, t, indent, '+', .green, c.key, v);
-                }
-            } else if (look) |lk| {
-                var inline_look = lk;
-                inline_look.header = false;
-                inline_look.hunk_header = false;
-                inline_look.indent = indent;
-                try render.delta_diff(a, w, before, after, "", "", inline_look);
-            } else {
-                try render.unified(a, t, before, after, "", "", .{ .indent = indent, .header = false });
-            }
-        }
+        if (act.written()) |wr| try change(a, t, act.rel, wr.before, wr.content, indent, look);
     }
 
     try w.writeAll("\n ");
@@ -351,6 +344,25 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
     }
     if (cs.len == 0) try w.writeAll(" nothing to do");
     try w.writeAll("\n");
+}
+
+// before -> after, below a line: changed keys for formats tri knows, else a diff
+pub fn change(a: Allocator, t: Terminal, rel: str, before: str, after: str, indent: str, look: ?render.Look) !void {
+    const changed = if (formats.forPath(rel)) |fmt| try keyed.changes(a, fmt, before, after) else null;
+    if (changed) |cs| {
+        for (cs) |c| {
+            if (c.before) |v| try keyLine(a, t, indent, '-', .red, c.key, v);
+            if (c.after) |v| try keyLine(a, t, indent, '+', .green, c.key, v);
+        }
+    } else if (look) |lk| {
+        var inline_look = lk;
+        inline_look.header = false;
+        inline_look.hunk_header = false;
+        inline_look.indent = indent;
+        try render.delta_diff(a, t.writer, before, after, "", "", inline_look);
+    } else {
+        try render.unified(a, t, before, after, "", "", .{ .indent = indent, .header = false });
+    }
 }
 
 pub fn parseKinds(s: str) ?std.EnumSet(plan.Kind) {

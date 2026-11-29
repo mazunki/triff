@@ -5,6 +5,8 @@ const Allocator = std.mem.Allocator;
 const m = @import("tri");
 const theme = m.theme;
 const Tty = @import("tty.zig").Tty;
+const render = @import("render.zig");
+const report = @import("report.zig");
 
 const Paint = struct {
     a: Allocator,
@@ -51,9 +53,12 @@ pub const Questions = struct {
     a: Allocator,
     tty: Tty,
     palette: ?theme.Palette,
+    look: ?render.Look,
+    every: bool = false,
 
-    pub fn open(a: Allocator, palette: ?theme.Palette) ?Questions {
-        return .{ .a = a, .tty = Tty.open() orelse return null, .palette = palette };
+    pub fn open(a: Allocator, look: ?render.Look, every: bool) ?Questions {
+        const palette = if (look) |l| l.palette else null;
+        return .{ .a = a, .tty = Tty.open() orelse return null, .palette = palette, .look = look, .every = every };
     }
 
     pub fn close(q: *Questions) void {
@@ -61,7 +66,7 @@ pub const Questions = struct {
     }
 
     pub fn decider(q: *Questions) m.apply.Decider {
-        return .{ .ptr = q, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole } };
+        return .{ .ptr = q, .vtable = &.{ .begin = begin, .setting = setting, .whole = whole, .change = change } };
     }
 
     fn from(ptr: *anyopaque) *Questions {
@@ -108,13 +113,100 @@ pub const Questions = struct {
         return answer(q.tty.letter(try p.choices(" file", 'o'), "otbsq", 'o'));
     }
 
+    fn change(ptr: *anyopaque, act: m.plan.Action, c: m.apply.Change) anyerror!m.apply.Answer {
+        const q = from(ptr);
+        if (!q.every) return .theirs;
+        const pal = q.palette orelse theme.palette(.light);
+        var head: Paint = .{ .a = q.a, .pal = q.palette };
+        try head.raw("\n");
+        try head.bold(try report.actionLine(q.a, act));
+        try head.raw("\n");
+        try q.counts(&head, act.rel, c);
+        q.tty.write(head.out.items);
+
+        var p: Paint = .{ .a = q.a, .pal = q.palette };
+        try p.raw("  take [");
+        try p.fg(pal.frame, "t");
+        try p.raw("]heirs' change, keep [");
+        try p.fg(pal.plus_number, "o");
+        try p.raw("]urs, [");
+        try p.fg(pal.comment, "e");
+        try p.raw("]xpand, [");
+        try p.fg(pal.comment, "q");
+        try p.raw("]uit? (t) ");
+        while (true) {
+            const ch = q.tty.letter(p.out.items, "toeq", 't');
+            if (ch != 'e') return answer(ch);
+            q.tty.write(try q.shown(act.rel, c.ours, c.after));
+        }
+    }
+
+    // ours and theirs counted against base, or theirs against ours without one
+    fn counts(q: *Questions, p: *Paint, rel: str, c: m.apply.Change) !void {
+        if (c.base == null and c.ours == null and c.theirs == null) return;
+        const pal = q.palette orelse theme.palette(.light);
+        const against = c.base orelse c.ours;
+        const rows = [_]struct { str, theme.Rgb, ?str, bool }{
+            .{ "base  ", pal.minus_number, c.base, false },
+            .{ "ours  ", pal.plus_number, c.ours, c.base != null },
+            .{ "theirs", pal.frame, c.theirs, true },
+        };
+        for (rows) |row| {
+            try p.raw("    ");
+            try p.fg(row[1], row[0]);
+            try p.raw("  ");
+            const text = row[2] orelse {
+                try p.fg(pal.comment, "-");
+                try p.raw("\n");
+                continue;
+            };
+            if (!m.tree.isText(text)) {
+                try p.fg(pal.comment, try std.fmt.allocPrint(q.a, "binary, {d} bytes", .{text.len}));
+            } else if (!row[3] or (against != null and !m.tree.isText(against.?))) {
+                const n = lines(text);
+                try p.fg(pal.comment, try std.fmt.allocPrint(q.a, "{d} line{s}", .{ n, if (n == 1) "" else "s" }));
+            } else {
+                const st = try m.plan.statBetween(q.a, rel, against orelse "", text);
+                if (st.add == 0 and st.del == 0 and st.mod == 0) try p.fg(pal.comment, "unchanged");
+                const marks = [_]struct { u8, usize, theme.Rgb }{
+                    .{ '+', st.add, pal.plus_number },
+                    .{ '-', st.del, pal.minus_number },
+                    .{ '~', st.mod, pal.warn },
+                };
+                var first = true;
+                for (marks) |mk| {
+                    if (mk[1] == 0) continue;
+                    if (!first) try p.raw(" ");
+                    first = false;
+                    try p.fg(mk[2], try std.fmt.allocPrint(q.a, "{c}{d}", .{ mk[0], mk[1] }));
+                }
+            }
+            try p.raw("\n");
+        }
+    }
+
+    fn lines(text: str) usize {
+        if (text.len == 0) return 0;
+        return std.mem.count(u8, text, "\n") + @intFromBool(text[text.len - 1] != '\n');
+    }
+
+    fn shown(q: *Questions, rel: str, before: ?str, after: ?str) !str {
+        const b = before orelse "";
+        const af = after orelse "";
+        if (!m.tree.isText(b) or !m.tree.isText(af)) return "    binary\n";
+        var out: std.Io.Writer.Allocating = .init(q.a);
+        const t: std.Io.Terminal = .{ .writer = &out.writer, .mode = if (q.look != null) .escape_codes else .no_color };
+        try report.change(q.a, t, rel, b, af, "    ", q.look);
+        return out.written();
+    }
+
     fn whole(ptr: *anyopaque, rel: str, c: m.plan.Conflict) anyerror!m.apply.Answer {
         const q = from(ptr);
         var p: Paint = .{ .a = q.a, .pal = q.palette };
         try p.raw("\n");
         try p.bold(rel);
         try p.raw("  ");
-        try p.fg((q.palette orelse theme.palette(.light)).comment, try @import("report.zig").conflictLine(q.a, rel, c));
+        try p.fg((q.palette orelse theme.palette(.light)).comment, try report.conflictLine(q.a, rel, c));
         try p.raw("\n");
         return answer(q.tty.letter(try p.choices("", 's'), "otbsq", 's'));
     }

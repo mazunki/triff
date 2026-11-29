@@ -18,10 +18,13 @@ const defaults =
     \\    style = delta
     \\    # colours for a light or dark terminal; auto: delta's light/dark if set, else the terminal is asked
     \\    theme = auto
-    \\    # settle conflicts without asking: ours, theirs or base; none: tri merge asks
+    \\    # settle conflicts without asking: ours, theirs or base; none: as ask says
     \\    prefer = none
-    \\    # first: every question before anything is written; along: write as you answer
-    \\    ask = first
+    \\    # what tri merge asks on the terminal; auto: conflicts, if there is a terminal,
+    \\    # always: every change (no terminal is an error), never: nothing, conflicts keep ours
+    \\    ask = auto
+    \\    # after: write once every conflict is settled; along: write as you answer
+    \\    write = after
     \\    # kinds that collapse into one line per directory, or none, or all
     \\    summarize = added modified deleted update renamed kept
     \\    # files a directory needs before it collapses
@@ -103,7 +106,8 @@ fn effective(ctx: *Context, w: *Io.Writer) !void {
     try line(w, "style", @tagName(s.style));
     try line(w, "theme", @tagName(s.theme));
     try line(w, "prefer", s.prefer orelse "none");
-    try line(w, "ask", s.ask orelse "first");
+    try line(w, "ask", s.ask orelse "auto");
+    try line(w, "write", s.write orelse "after");
     try line(w, "summarize", s.summarize orelse "added modified deleted update renamed kept");
     try line(w, "summarize-min", try std.fmt.allocPrint(a, "{d}", .{s.summarize_min orelse 20}));
     try line(w, "summarize-depth", try std.fmt.allocPrint(a, "{d}", .{s.summarize_depth orelse 3}));
