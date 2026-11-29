@@ -20,6 +20,7 @@ pub const command: cliparse.Command = .{
         output.grouped(output.color_flag, "showing"),
         output.grouped(output.theme_flag, "showing"),
     },
+    .usages = &.{ &.{}, &.{"base"}, &.{"output"} },
     .positionals = merging.sides,
     .handler = handle,
 };

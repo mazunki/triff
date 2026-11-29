@@ -41,6 +41,7 @@ pub const command: cliparse.Command = .{
         output.grouped(output.color_flag, "showing"),
         output.grouped(output.theme_flag, "showing"),
     },
+    .usages = &.{ &.{}, &.{"base"} },
     .positionals = @import("merging.zig").sides,
     .handler = handle,
 };

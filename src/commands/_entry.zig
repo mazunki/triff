@@ -1,6 +1,7 @@
 const std = @import("std");
 const str = []const u8;
-const cliparse = @import("vex").cliparse;
+const vex = @import("vex");
+const cliparse = vex.cliparse;
 const config = @import("../cli/config.zig");
 const Context = @import("../cli/context.zig").Context;
 const tri = @import("tri.zig");
@@ -34,7 +35,9 @@ pub fn main(init: std.process.Init) !void {
         break :blk .{};
     };
     defer ctx.cleanup();
-    cliparse.run(init.gpa, entry(args[0]), &ctx, args[1..]) catch |err| {
+    // help and usage hints go to stderr: coloured when that's a terminal, as --color=auto would
+    const colour = (vex.term.mode(init.io, .stderr(), .auto, init.environ_map) catch .no_color) == .escape_codes;
+    cliparse.runWith(init.gpa, entry(args[0]), &ctx, args[1..], .{ .color = colour }) catch |err| {
         ctx.cleanup();
         if (cliparse.exitCode(err)) |code| std.process.exit(code);
         switch (err) {

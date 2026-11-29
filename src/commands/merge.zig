@@ -15,6 +15,7 @@ pub const command: cliparse.Command = .{
         .{ .name = "list", .group = "writing", .summary = "list every change before asking or writing (default: only the counts with --ask always)" },
         .{ .name = "write", .group = "writing", .value = cliparse.choicesOf(output.Write), .summary = "write once every conflict is settled (default after), or as each is answered" },
     } ++ merging.showing),
+    .usages = &.{ &.{}, &.{"base"} },
     .positionals = merging.sides,
     .handler = handle,
 };

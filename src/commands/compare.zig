@@ -6,6 +6,7 @@ pub const command: cliparse.Command = .{
     .name = "compare",
     .summary = "show how ours and theirs differ, and what a merge would do",
     .flags = merging.flags,
+    .usages = &.{ &.{}, &.{"base"} },
     .positionals = merging.sides,
     .handler = handle,
 };
