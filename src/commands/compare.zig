@@ -11,5 +11,5 @@ pub const command: cliparse.Command = .{
 };
 
 fn handle(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
-    return merging.run(Context.from(ctx), parsed, false);
+    return merging.run(Context.from(ctx), parsed, .{ .write = false });
 }

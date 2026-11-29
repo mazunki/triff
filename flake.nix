@@ -1,5 +1,5 @@
 {
-  description = "tri: three-way review and merge of files and directory trees";
+  description = "triff: three-way review and merge of files and directory trees";
 
   inputs = {
     zig-toolchain.url = "github:mazunki/nix-zig-toolchain";
@@ -13,10 +13,10 @@
   in
   {
     packages = forAllSystems (system: rec {
-      tri = mkZigPackage {
+      triff = mkZigPackage {
         pkgs = pkgsFor system;
         zig = zig-toolchain.packages.${system}.zig;
-        pname = "tri";
+        pname = "triff";
         src = ./.;
         zigArgs = "-Dcpu=baseline -Daliases";
         deps = { vex = zig-vex; };
@@ -25,7 +25,7 @@
           license = (pkgsFor system).lib.licenses.agpl3Only;
         };
       };
-      default = tri;
+      default = triff;
     });
 
     devShells = forAllSystems (system: {

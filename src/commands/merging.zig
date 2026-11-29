@@ -30,8 +30,12 @@ pub const sides: []const cliparse.Positional = &.{
     .{ .name = "theirs", .path = true },
 };
 
-pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
-    const ask = try output.ask(ctx, parsed);
+// ask stands in for --ask on commands without it (triff)
+pub const How = struct { write: bool, ask: ?output.Ask = null };
+
+pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
+    const write = how.write;
+    const ask = how.ask orelse try output.ask(ctx, parsed);
     if (write and parsed.flagValue("output") == null and m.archive.isZip(parsed.positional(0).?)) {
         std.log.err("can't write into a zip; give -o for where the result goes", .{});
         return error.MissingFlagValue;

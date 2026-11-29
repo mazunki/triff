@@ -1,7 +1,7 @@
 .{
-    .name = .tri,
+    .name = .triff,
     .version = "0.0.0",
-    .fingerprint = 0x85dedb16fe9397e3, // Changing this has security and trust implications.
+    .fingerprint = 0xdb3621e6fe9397e3, // Changing this has security and trust implications.
     .minimum_zig_version = "0.17.1",
     .dependencies = .{
         .vex = .{

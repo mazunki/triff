@@ -10,6 +10,7 @@ const entries = [_]cliparse.Command{
     tri.command,
     standalone(@import("compare.zig").command),
     standalone(@import("merge.zig").command),
+    standalone(@import("triff.zig").command),
 };
 
 fn standalone(comptime c: cliparse.Command) cliparse.Command {

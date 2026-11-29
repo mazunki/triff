@@ -34,13 +34,17 @@ pub const command: cliparse.Command = .{
 };
 
 fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
-    const ctx = Context.from(ctx_ptr);
+    return run(Context.from(ctx_ptr), parsed, null);
+}
+
+// side_by_side: the default in place of the config's, for commands that differ
+pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, side_by_side: ?bool) !void {
     const s = try Sides.open(ctx, parsed, false);
 
     var buf: [8192]u8 = undefined;
     var out: Io.File.Writer = .init(.stdout(), ctx.io, &buf);
     const t = try output.terminal(ctx, parsed, &out.interface);
-    const sbs = parsed.flagBool("side-by-side") orelse ctx.settings.side_by_side;
+    const sbs = parsed.flagBool("side-by-side") orelse side_by_side orelse ctx.settings.side_by_side;
     const view: View = .{
         .t = t,
         .width = if (sbs) try parsed.flagInt("width", usize) orelse output.width(ctx) else null,

@@ -25,12 +25,22 @@ pub fn build(b: *std.Build) void {
             },
         }),
     });
-    b.installArtifact(exe);
+    const install_exe = b.addInstallArtifact(exe, .{});
+    b.getInstallStep().dependOn(&install_exe.step);
 
+    // links to tri, which acts on the name it's called by; compare and merge clash with imagemagick and rcs
+    var aliases: std.ArrayList([]const u8) = .empty;
+    aliases.append(b.allocator, "triff") catch @panic("OOM");
     if (b.option(bool, "aliases", "also install `compare` and `merge`") orelse false) {
-        for ([_][]const u8{ "compare", "merge" }) |alias| {
-            b.getInstallStep().dependOn(&b.addInstallBinFile(b.path(b.fmt("aliases/{s}", .{alias})), alias).step);
-        }
+        aliases.appendSlice(b.allocator, &.{ "compare", "merge" }) catch @panic("OOM");
+    }
+    for (aliases.items) |alias| {
+        const ln = b.addSystemCommand(&.{ "sh", "-c", "ln -sfn tri \"$1/$2\"", "sh" });
+        ln.addDirectoryArg(.{ .relative = .{ .base = .install_bin, .sub_path = "" } });
+        ln.addArg(alias);
+        ln.has_side_effects = true;
+        ln.step.dependOn(&install_exe.step);
+        b.getInstallStep().dependOn(&ln.step);
     }
 
     // man page and shell completions
