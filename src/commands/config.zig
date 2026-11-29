@@ -59,7 +59,16 @@ const defaults =
     \\
 ;
 
-pub fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
+pub const command: cliparse.Command = .{
+    .name = "config",
+    .summary = "show the settings in effect, or every setting with its default",
+    .flags = &.{
+        .{ .name = "default", .summary = "a complete config file with every setting explained" },
+    },
+    .handler = handle,
+};
+
+fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
     const ctx = Context.from(ctx_ptr);
     var buf: [4096]u8 = undefined;
     var out: Io.File.Writer = .init(.stdout(), ctx.io, &buf);

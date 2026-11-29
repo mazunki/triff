@@ -17,7 +17,23 @@ const View = struct {
     look: ?render.Look,
 };
 
-pub fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
+pub const command: cliparse.Command = .{
+    .name = "diff",
+    .summary = "show base->ours and base->theirs for every changed file (ours->theirs without a base)",
+    .flags = &.{
+        .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor" },
+        .{ .name = "file", .short = 'f', .value = .text, .hint = "rel", .summary = "only this path inside the trees" },
+        .{ .name = "side-by-side", .short = 'y', .summary = "two columns (default: delta's side-by-side)" },
+        .{ .name = "line-numbers", .summary = "line numbers (default: delta's line-numbers)" },
+        .{ .name = "width", .short = 'W', .value = .int, .hint = "cols", .summary = "line width for -y (default: the terminal's)" },
+        output.color_flag,
+        output.theme_flag,
+    },
+    .positionals = @import("merging.zig").sides,
+    .handler = handle,
+};
+
+fn handle(ctx_ptr: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
     const ctx = Context.from(ctx_ptr);
     const s = try Sides.open(ctx, parsed, false);
 

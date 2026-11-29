@@ -18,7 +18,7 @@
         zig = zig-toolchain.packages.${system}.zig;
         pname = "tri";
         src = ./.;
-        zigArgs = "-Dcpu=baseline";
+        zigArgs = "-Dcpu=baseline -Daliases";
         deps = { vex = zig-vex; };
         meta = {
           mainProgram = "tri";

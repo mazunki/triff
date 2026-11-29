@@ -70,6 +70,9 @@ pub fn prefer(ctx: *Context, parsed: *const cliparse.ParsedArgs) !?m.formats.key
 
 pub const Ask = enum { first, along };
 
+pub const color_flag = vex.term.color_flag;
+pub const theme_flag: cliparse.Flag = .{ .name = "theme", .value = cliparse.choicesOf(config.ThemeChoice), .summary = "colours for a light or dark terminal (default auto: the config, else ask the terminal)" };
+
 // first: every question before anything is written; along: written as answered
 pub fn ask(ctx: *Context, parsed: *const cliparse.ParsedArgs) !Ask {
     if (parsed.flagEnum("ask", Ask)) |v| return v;

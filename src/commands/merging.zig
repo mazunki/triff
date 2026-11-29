@@ -8,15 +8,29 @@ const Sides = @import("../cli/sides.zig").Sides;
 const Questions = @import("../term/questions.zig").Questions;
 const report = @import("../term/report.zig");
 
-pub fn compare(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
-    return run(Context.from(ctx), parsed, false);
-}
+pub const flags: []const cliparse.Flag = &.{
+    .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor (omit for a two-way merge)" },
+    .{ .name = "verbose", .short = 'v', .summary = "list every file and every value (--summarize none --all-values)" },
+    .{ .name = "all-values", .summary = "setting rows show every side's value, repeats struck too" },
+    .{ .name = "line-numbers", .summary = "line numbers in diffs (default: delta's line-numbers)" },
+    .{ .name = "prefer", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .summary = "settle conflicts this way instead of asking (none: ask)" },
+    .{ .name = "summarize", .value = .text, .hint = "kinds|none|all", .summary = "kinds that collapse per directory (default: added,modified,deleted,update,renamed,kept)" },
+    .{ .name = "summarize-min", .value = .int, .summary = "files a directory needs to collapse (default 20)" },
+    .{ .name = "summarize-depth", .value = .int, .summary = "path components a group is named by (default 3)" },
+    .{ .name = "all", .summary = "walk all of ours, not just what base/theirs ship" },
+    .{ .name = "disabled-suffix", .value = .text, .hint = "suffix", .summary = "marks a file you turned off (default .disabled)" },
+    .{ .name = "drop-new-keys", .summary = "in merged cfgs, drop keys only ours has" },
+    .{ .name = "rename-threshold", .value = .float, .hint = "0..1", .summary = "similarity needed to call it a rename (default 0.5)" },
+    output.color_flag,
+    output.theme_flag,
+};
 
-pub fn merge(ctx: *anyopaque, parsed: *const cliparse.ParsedArgs) !void {
-    return run(Context.from(ctx), parsed, true);
-}
+pub const sides: []const cliparse.Positional = &.{
+    .{ .name = "ours", .path = true },
+    .{ .name = "theirs", .path = true },
+};
 
-fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
+pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, write: bool) !void {
     if (write and parsed.flagValue("output") == null and m.archive.isZip(parsed.positional(0).?)) {
         std.log.err("can't write into a zip; give -o for where the result goes", .{});
         return error.MissingFlagValue;
