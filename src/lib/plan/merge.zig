@@ -23,7 +23,7 @@ pub fn file(c: *Ctx, rel: str, b: ?str, o: str, t: str) !plan.What {
     }.f;
     if (ours == null or theirs == null or base == null) return conflict(has_base, .binary);
 
-    if (formats.forPath(rel)) |fmt| if (try keyed.merge(c.a, fmt, base.?, ours.?, theirs.?, .{
+    if (!c.opts.dumb) if (formats.forPath(rel)) |fmt| if (try keyed.merge(c.a, fmt, base.?, ours.?, theirs.?, .{
         .drop_new_keys = c.opts.drop_new_keys,
         .prefer = c.opts.prefer,
     })) |m| {
@@ -38,6 +38,7 @@ pub fn file(c: *Ctx, rel: str, b: ?str, o: str, t: str) !plan.What {
 }
 
 pub fn keptSettings(c: *Ctx, rel: str) !?plan.Keyed {
+    if (c.opts.dumb) return null;
     const fmt = formats.forPath(rel) orelse return null;
     if (!c.base.has(rel) or !c.ours.has(rel)) return null;
     const base = try c.text(c.base, rel) orelse return null;

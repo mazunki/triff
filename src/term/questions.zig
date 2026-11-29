@@ -55,6 +55,7 @@ pub const Questions = struct {
     palette: ?theme.Palette,
     look: ?render.Look,
     every: bool = false,
+    dumb: bool = false,
 
     pub fn open(a: Allocator, look: ?render.Look, every: bool) ?Questions {
         const palette = if (look) |l| l.palette else null;
@@ -172,7 +173,7 @@ pub const Questions = struct {
                 const n = lines(text);
                 try p.fg(pal.comment, try std.fmt.allocPrint(q.a, "{d} line{s}", .{ n, if (n == 1) "" else "s" }));
             } else {
-                const st = try m.plan.statBetween(q.a, rel, against orelse "", text);
+                const st = try m.plan.statBetween(q.a, rel, against orelse "", text, q.dumb);
                 if (st.add == 0 and st.del == 0 and st.mod == 0) try p.fg(pal.comment, "unchanged");
                 const marks = [_]struct { u8, usize, theme.Rgb }{
                     .{ '+', st.add, pal.plus_number },
@@ -202,7 +203,7 @@ pub const Questions = struct {
         if (!m.tree.isText(b) or !m.tree.isText(af)) return "    binary\n";
         var out: std.Io.Writer.Allocating = .init(q.a);
         const t: std.Io.Terminal = .{ .writer = &out.writer, .mode = if (q.look != null) .escape_codes else .no_color };
-        try report.change(q.a, t, rel, b, af, "    ", q.look);
+        try report.change(q.a, t, rel, b, af, "    ", q.look, q.dumb);
         return out.written();
     }
 

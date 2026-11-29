@@ -181,10 +181,12 @@ pub const Options = struct {
     rename_threshold: f64 = 0.5,
     // also your plain edits and unversioned files of your own (worlds, logs, generated configs)
     every_kept: bool = false,
+    dumb: bool = false,
 };
 
 pub const Plan = struct {
     actions: []Action,
+    dumb: bool = false,
 };
 
 fn sortedUnion(a: Allocator, xs: *const Side, ys: *const Side) ![]const str {
@@ -348,5 +350,5 @@ pub fn build(io: Io, a: Allocator, gpa: Allocator, base: *const Side, ours: *con
             return std.mem.order(u8, l.rel, r.rel) == .lt;
         }
     }.lt);
-    return .{ .actions = try actions.toOwnedSlice(a) };
+    return .{ .actions = try actions.toOwnedSlice(a), .dumb = opts.dumb };
 }

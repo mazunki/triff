@@ -324,7 +324,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
                 try w.writeAll("\n");
             }
         }
-        if (act.written()) |wr| try change(a, t, act.rel, wr.before, wr.content, indent, look);
+        if (act.written()) |wr| try change(a, t, act.rel, wr.before, wr.content, indent, look, p.dumb);
     }
 
     try w.writeAll("\n ");
@@ -346,9 +346,9 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
     try w.writeAll("\n");
 }
 
-// before -> after, below a line: changed keys for formats tri knows, else a diff
-pub fn change(a: Allocator, t: Terminal, rel: str, before: str, after: str, indent: str, look: ?render.Look) !void {
-    const changed = if (formats.forPath(rel)) |fmt| try keyed.changes(a, fmt, before, after) else null;
+pub fn change(a: Allocator, t: Terminal, rel: str, before: str, after: str, indent: str, look: ?render.Look, dumb: bool) !void {
+    const fmt = if (dumb) null else formats.forPath(rel);
+    const changed = if (fmt) |f| try keyed.changes(a, f, before, after) else null;
     if (changed) |cs| {
         for (cs) |c| {
             if (c.before) |v| try keyLine(a, t, indent, '-', .red, c.key, v);

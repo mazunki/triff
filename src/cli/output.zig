@@ -108,5 +108,6 @@ pub fn options(ctx: *Context, parsed: *const cliparse.ParsedArgs) !m.plan.Option
     if (parsed.flagValue("disabled-suffix")) |s| o.disabled_suffix = s;
     if (try parsed.flagFloat("rename-threshold", f64)) |t| o.rename_threshold = t;
     o.every_kept = parsed.hasFlag("verbose");
+    o.dumb = parsed.hasFlag("dumb");
     return o;
 }

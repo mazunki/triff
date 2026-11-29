@@ -20,6 +20,7 @@ pub const flags: []const cliparse.Flag = &.{
     .{ .name = "all", .summary = "walk all of ours, not just what base/theirs ship" },
     .{ .name = "disabled-suffix", .value = .text, .hint = "suffix", .summary = "marks a file you turned off (default .disabled)" },
     .{ .name = "drop-new-keys", .summary = "in merged cfgs, drop keys only ours has" },
+    .{ .name = "dumb", .hidden_aliases = &.{"american"}, .summary = "every file as plain lines: no settings, no json" },
     .{ .name = "rename-threshold", .value = .float, .hint = "0..1", .summary = "similarity needed to call it a rename (default 0.5)" },
     output.color_flag,
     output.theme_flag,
@@ -76,6 +77,7 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
         break :blk always.decider();
     } else if (ask == .never) null else if (Questions.open(ctx.arena, look, ask == .always)) |q| blk: {
         questions = q;
+        questions.?.dumb = opts.dumb;
         break :blk questions.?.decider();
     } else if (ask == .always) {
         std.log.err("--ask always, but there is no terminal to ask on", .{});

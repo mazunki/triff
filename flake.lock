@@ -151,11 +151,11 @@
     "zig-vex": {
       "flake": false,
       "locked": {
-        "lastModified": 1795971579,
-        "narHash": "sha256-ss9RMBlj57RHMKeLQD5Wjszk3QviLuWhuvaFQVWXNTU=",
+        "lastModified": 1795973440,
+        "narHash": "sha256-yXz2rn0jxBaeRtGpRdpGj9aiY4r5gRKTymrqGjFfKtA=",
         "owner": "mazunki",
         "repo": "zig-vex",
-        "rev": "8520c6e1403b1f83006f78b9bfebb76789f2b9a9",
+        "rev": "fd97fcca714591eb65211c43da75907ef83034c2",
         "type": "github"
       },
       "original": {
