@@ -187,6 +187,7 @@ pub const Options = struct {
 pub const Plan = struct {
     actions: []Action,
     dumb: bool = false,
+    two_way: bool = false,
 };
 
 fn sortedUnion(a: Allocator, xs: *const Side, ys: *const Side) ![]const str {
@@ -350,5 +351,5 @@ pub fn build(io: Io, a: Allocator, gpa: Allocator, base: *const Side, ours: *con
             return std.mem.order(u8, l.rel, r.rel) == .lt;
         }
     }.lt);
-    return .{ .actions = try actions.toOwnedSlice(a), .dumb = opts.dumb };
+    return .{ .actions = try actions.toOwnedSlice(a), .dumb = opts.dumb, .two_way = base.kind == .none };
 }

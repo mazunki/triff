@@ -134,7 +134,7 @@ pub fn conflictLine(a: Allocator, rel: str, c: plan.Conflict) !str {
 
 pub fn actionLine(a: Allocator, act: plan.Action) !str {
     var out: std.ArrayList(u8) = .empty;
-    try out.appendSlice(a, try joined(a, parts(act)));
+    try out.appendSlice(a, try joined(a, parts(act), false));
     try out.append(a, ' ');
     try out.appendSlice(a, act.rel);
     if (act.old()) |old| try out.print(a, " (was {s})", .{old});
@@ -192,37 +192,39 @@ fn short(k: plan.Kind) str {
     };
 }
 
-fn partName(ps: []const plan.Kind, k: plan.Kind) str {
+// without a base, "both added" claims more than tri knows
+fn partName(ps: []const plan.Kind, k: plan.Kind, two_way: bool) str {
+    if (two_way and k == .both_added) return "differs";
     return if (ps.len > 1) short(k) else k.label();
 }
 
-fn labelLen(ps: []const plan.Kind) usize {
+fn labelLen(ps: []const plan.Kind, two_way: bool) usize {
     var n: usize = 0;
-    for (ps, 0..) |k, i| n += partName(ps, k).len + @as(usize, if (i > 0) 3 else 0);
+    for (ps, 0..) |k, i| n += partName(ps, k, two_way).len + @as(usize, if (i > 0) 3 else 0);
     return n;
 }
 
-fn writeLabel(t: Terminal, ps: []const plan.Kind) !void {
+fn writeLabel(t: Terminal, ps: []const plan.Kind, two_way: bool) !void {
     for (ps, 0..) |k, i| {
         if (i > 0) try t.writer.writeAll(" + ");
         try paint(t, colour(k));
-        try t.writer.writeAll(partName(ps, k));
+        try t.writer.writeAll(partName(ps, k, two_way));
         try t.setColor(.reset);
     }
 }
 
-fn joined(a: Allocator, ps: []const plan.Kind) !str {
+fn joined(a: Allocator, ps: []const plan.Kind, two_way: bool) !str {
     var out: std.ArrayList(u8) = .empty;
     for (ps, 0..) |k, i| {
         if (i > 0) try out.appendSlice(a, " + ");
-        try out.appendSlice(a, partName(ps, k));
+        try out.appendSlice(a, partName(ps, k, two_way));
     }
     return out.items;
 }
 
-fn kind(t: Terminal, ps: []const plan.Kind, width: usize) !void {
-    try writeLabel(t, ps);
-    try t.writer.splatByteAll(' ', width - labelLen(ps));
+fn kind(t: Terminal, ps: []const plan.Kind, width: usize, two_way: bool) !void {
+    try writeLabel(t, ps, two_way);
+    try t.writer.splatByteAll(' ', width - labelLen(ps, two_way));
 }
 
 pub const Summary = struct {
@@ -260,11 +262,11 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
     var shown: std.array_hash_map.String(void) = .empty;
 
     var width: usize = 0;
-    for (p.actions) |act| width = @max(width, labelLen(parts(act)));
+    for (p.actions) |act| width = @max(width, labelLen(parts(act), p.two_way));
 
     for (p.actions) |act| {
         const ps = parts(act);
-        const cgop = try counts.getOrPut(a, try joined(a, ps));
+        const cgop = try counts.getOrPut(a, try joined(a, ps, p.two_way));
         if (cgop.found_existing) cgop.value_ptr.n += 1 else cgop.value_ptr.* = .{ .parts = ps, .n = 1 };
         if (!list) continue;
 
@@ -276,7 +278,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
                 if (shown.contains(key)) continue;
                 try shown.put(a, key, {});
                 try w.writeAll("  ");
-                try kind(t, ps, width);
+                try kind(t, ps, width, p.two_way);
                 try w.print(" {s}/… ", .{dir});
                 try t.setColor(.dim);
                 try w.print("({d} files)", .{n});
@@ -288,7 +290,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
         };
 
         try w.writeAll("  ");
-        try kind(t, ps, width);
+        try kind(t, ps, width, p.two_way);
         const dest: ?str = switch (act.what) {
             .disabled => |d| d.dest,
             .kept => |k| if (k == .disabled) k.disabled else null,
@@ -340,7 +342,7 @@ pub fn write(a: Allocator, t: Terminal, p: plan.Plan, summary: Summary, look: ?r
     }.lt);
     for (cs, 0..) |c, i| {
         try w.print("{s} {d} ", .{ if (i > 0) "," else "", c.n });
-        try writeLabel(t, c.parts);
+        try writeLabel(t, c.parts, p.two_way);
     }
     if (cs.len == 0) try w.writeAll(" nothing to do");
     try w.writeAll("\n");
