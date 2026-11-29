@@ -17,6 +17,7 @@ const entries = [_]cliparse.Command{
 fn standalone(comptime c: cliparse.Command) cliparse.Command {
     var out = c;
     out.version = tri.version;
+    out.man = "tri";
     return out;
 }
 

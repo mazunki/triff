@@ -11,24 +11,24 @@ const report = @import("../term/report.zig");
 
 pub const core = [_]cliparse.Flag{
     .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor (omit for a two-way merge)" },
-    .{ .name = "verbose", .short = 'v', .summary = "list every file and every value (--summarize none --all-values)" },
+    .{ .name = "verbose", .short = 'v', .summary = "list every file and every value", .description = "list every file and every value, as --summarize none --all-values" },
 };
 pub const deciding = [_]cliparse.Flag{
     output.grouped(sides_mod.orig_flags[0], "merging"),
     output.grouped(sides_mod.orig_flags[1], "merging"),
-    .{ .name = "prefer", .group = "merging", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .summary = "settle conflicts this way instead of asking (default none)" },
+    .{ .name = "prefer", .group = "merging", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .default = "none", .summary = "settle conflicts this way instead of asking" },
     .{ .name = "all", .group = "merging", .summary = "walk all of ours, not just what base/theirs ship" },
-    .{ .name = "disabled-suffix", .group = "merging", .value = .text, .hint = "suffix", .summary = "marks a file you turned off (default .disabled)" },
+    .{ .name = "disabled-suffix", .group = "merging", .value = .text, .hint = "suffix", .summary = "marks a file you turned off", .default = ".disabled" },
     .{ .name = "drop-new-keys", .group = "merging", .summary = "in merged cfgs, drop keys only ours has" },
     .{ .name = "dumb", .group = "merging", .hidden_aliases = &.{"american"}, .summary = "every file as plain lines: no settings, no json" },
-    .{ .name = "rename-threshold", .group = "merging", .value = .float, .hint = "0..1", .summary = "similarity needed to call it a rename (default 0.5)" },
+    .{ .name = "rename-threshold", .group = "merging", .value = .float, .hint = "0..1", .summary = "similarity needed to call it a rename", .default = "0.5" },
 };
 pub const showing = [_]cliparse.Flag{
-    .{ .name = "all-values", .group = "showing", .summary = "setting rows show every side's value, repeats struck too" },
-    .{ .name = "line-numbers", .group = "showing", .summary = "line numbers in diffs (default: delta's line-numbers)" },
-    .{ .name = "summarize", .group = "showing", .value = .text, .hint = "kinds|none|all", .summary = "kinds that collapse per directory (default: added,modified,deleted,update,renamed,kept)" },
-    .{ .name = "summarize-min", .group = "showing", .value = .int, .summary = "files a directory needs to collapse (default 20)" },
-    .{ .name = "summarize-depth", .group = "showing", .value = .int, .summary = "path components a group is named by (default 3)" },
+    .{ .name = "all-values", .group = "showing", .summary = "show every side's value, repeats too", .description = "setting rows show every side's value, repeats struck through too" },
+    .{ .name = "line-numbers", .group = "showing", .summary = "line numbers in diffs", .default = "delta's" },
+    .{ .name = "summarize", .group = "showing", .value = .text, .hint = "kinds|none|all", .summary = "kinds that collapse per directory", .description = "kinds that collapse per directory (default added,modified,deleted,update,renamed,kept)" },
+    .{ .name = "summarize-min", .group = "showing", .value = .int, .summary = "files a directory needs to collapse", .default = "20" },
+    .{ .name = "summarize-depth", .group = "showing", .value = .int, .summary = "path components a group is named by", .default = "3" },
     output.grouped(output.color_flag, "showing"),
     output.grouped(output.theme_flag, "showing"),
 };

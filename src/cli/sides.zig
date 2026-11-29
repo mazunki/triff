@@ -10,8 +10,8 @@ fn unpacked(ctx: *Context, path: []const u8) ![]const u8 {
 }
 
 pub const orig_flags = [_]cliparse.Flag{
-    .{ .name = "orig-file", .summary = "without -b, use ours.orig as the base if it's there (default on)" },
-    .{ .name = "orig-suffix", .value = .text, .hint = "suffix", .summary = "what marks that file (default .orig)" },
+    .{ .name = "orig-file", .summary = "without -b, use ours.orig as the base", .default = "on" },
+    .{ .name = "orig-suffix", .value = .text, .hint = "suffix", .summary = "what marks that file", .default = ".orig" },
 };
 
 pub const Sides = struct {

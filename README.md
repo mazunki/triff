@@ -14,11 +14,17 @@ triff [-b BASE] OURS THEIRS            # side by side, like sdiff
 triff -o OUT [-b BASE] OURS THEIRS     # merge into OUT, asking about every change
 ```
 
-flags go before the paths. `triff` is a link to `tri` (which acts on the name it's called by), shaped like sdiff: `merge_command="triff -o %merged %orig %new"` in etc-update.conf. with `-Daliases`, `compare` and `merge` are linked too, as `tri compare` and `tri merge` on their own (the nix package has them; off by default, they clash with imagemagick and rcs). without `-b` there is no base, so wherever both have something, ours wins.
+flags go before the paths.
 
-`BASE` refers to the previous version, and `THEIRS` to the new version. `OURS` refers to the running server (which branched from `BASE`). we assume that any changes on `OURS` were intentional, and will thus be kept... unless `THEIRS` changed to something else entirely.
+base is the previous version, theirs the new one, and ours the running server, which branched from base. changes in ours are assumed intentional and kept... unless theirs changed the same thing to something else entirely. where ours didn't change anything, theirs wins. without a base, ours wins wherever both have something.
 
-if there were no changes in `OURS` from `BASE`, then `THEIRS` is kept instead. there is some language-specific support: `.json`, `.properties` and `.cfg`/`.conf` for forge config files. i'll extend this with new formats as i need them (or per request)
+json, .properties and forge's .cfg/.conf are merged per setting rather than per line. i'll add more formats as i need them (or per request)
+
+`triff` is `tri` under another name, shaped like sdiff. it fits etc-update.conf:
+
+```sh
+merge_command="triff -o %merged %orig %new"
+```
 
 ## install
 
@@ -27,7 +33,7 @@ nix run github:mazunki/triff -- compare …    # try it
 nix profile install github:mazunki/triff     # tri, triff, compare and merge on your PATH
 ```
 
-or with zig 0.17: `zig build -Doptimize=ReleaseFast [-Daliases]`, binaries end up in `zig-out/bin`
+or with zig 0.17: `zig build -Doptimize=ReleaseFast`, binaries end up in `zig-out/bin`. `-Daliases` also links `compare` and `merge`, off by default since imagemagick and rcs have those names
 
 ## looks
 
