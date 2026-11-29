@@ -4,7 +4,8 @@ const cliparse = @import("vex").cliparse;
 const m = @import("tri");
 const Context = @import("../cli/context.zig").Context;
 const output = @import("../cli/output.zig");
-const Sides = @import("../cli/sides.zig").Sides;
+const sides_mod = @import("../cli/sides.zig");
+const Sides = sides_mod.Sides;
 const Questions = @import("../term/questions.zig").Questions;
 const report = @import("../term/report.zig");
 
@@ -13,6 +14,8 @@ pub const core = [_]cliparse.Flag{
     .{ .name = "verbose", .short = 'v', .summary = "list every file and every value (--summarize none --all-values)" },
 };
 pub const deciding = [_]cliparse.Flag{
+    output.grouped(sides_mod.orig_flags[0], "merging"),
+    output.grouped(sides_mod.orig_flags[1], "merging"),
     .{ .name = "prefer", .group = "merging", .value = .{ .choice = &.{ "none", "ours", "theirs", "base" } }, .summary = "settle conflicts this way instead of asking (default none)" },
     .{ .name = "all", .group = "merging", .summary = "walk all of ours, not just what base/theirs ship" },
     .{ .name = "disabled-suffix", .group = "merging", .value = .text, .hint = "suffix", .summary = "marks a file you turned off (default .disabled)" },
@@ -57,7 +60,9 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
     const look = try output.look(ctx, parsed, t);
     const mode = if (s.base.kind == .none) "two-way" else "three-way";
     try t.setColor(.bold);
-    try w.print("{s} merge of {s} into {s}\n", .{ mode, s.theirs.path, s.ours.path });
+    try w.print("{s} merge of {s} into {s}", .{ mode, s.theirs.path, s.ours.path });
+    if (s.base_found) try w.print(", base {s}", .{s.base.path});
+    try w.writeAll("\n");
     try t.setColor(.reset);
     // --ask always shows each change as it asks
     const list = parsed.flagBool("list") orelse (!write or ask != .always);

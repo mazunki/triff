@@ -30,6 +30,8 @@ pub const command: cliparse.Command = .{
     .summary = "show base->ours and base->theirs for every changed file (ours->theirs without a base)",
     .flags = &.{
         .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor" },
+        @import("../cli/sides.zig").orig_flags[0],
+        @import("../cli/sides.zig").orig_flags[1],
         .{ .name = "file", .short = 'f', .value = .text, .hint = "rel", .summary = "only this path inside the trees" },
         .{ .name = "side-by-side", .group = "showing", .short = 'y', .summary = "two columns (default: delta's side-by-side)" },
         .{ .name = "line-numbers", .group = "showing", .summary = "line numbers (default: delta's line-numbers)" },
