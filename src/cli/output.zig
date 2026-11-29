@@ -75,6 +75,12 @@ pub fn prefer(ctx: *Context, parsed: *const cliparse.ParsedArgs) !?m.formats.key
 }
 
 pub const color_flag = vex.term.color_flag;
+
+pub fn grouped(comptime f: cliparse.Flag, comptime group: []const u8) cliparse.Flag {
+    var out = f;
+    out.group = group;
+    return out;
+}
 pub const theme_flag: cliparse.Flag = .{ .name = "theme", .value = cliparse.choicesOf(config.ThemeChoice), .summary = "colours for a light or dark terminal (default auto: the config, else ask the terminal)" };
 
 pub const Ask = enum { auto, always, never };

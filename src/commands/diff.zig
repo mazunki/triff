@@ -22,8 +22,8 @@ const View = struct {
 
 pub const default_label = "{side}/{rel}";
 
-pub const context_flag: cliparse.Flag = .{ .name = "context", .short = 'U', .value = .int, .hint = "n", .summary = "unchanged lines around each change (default 3)" };
-pub const plain_flag: cliparse.Flag = .{ .name = "plain", .short = 'm', .summary = "only the changed lines: unified, no context (unless -U), no @@ lines, boxes or line numbers" };
+pub const context_flag: cliparse.Flag = .{ .name = "context", .group = "showing", .short = 'U', .value = .int, .hint = "n", .summary = "unchanged lines around each change (default 3)" };
+pub const plain_flag: cliparse.Flag = .{ .name = "plain", .group = "showing", .short = 'm', .summary = "only the changed lines: unified, no context (unless -U), no @@ lines, boxes or line numbers" };
 
 pub const command: cliparse.Command = .{
     .name = "diff",
@@ -31,13 +31,13 @@ pub const command: cliparse.Command = .{
     .flags = &.{
         .{ .name = "base", .short = 'b', .value = .path, .summary = "common ancestor" },
         .{ .name = "file", .short = 'f', .value = .text, .hint = "rel", .summary = "only this path inside the trees" },
-        .{ .name = "side-by-side", .short = 'y', .summary = "two columns (default: delta's side-by-side)" },
-        .{ .name = "line-numbers", .summary = "line numbers (default: delta's line-numbers)" },
-        .{ .name = "width", .short = 'W', .value = .int, .hint = "cols", .summary = "line width for -y (default: the terminal's)" },
+        .{ .name = "side-by-side", .group = "showing", .short = 'y', .summary = "two columns (default: delta's side-by-side)" },
+        .{ .name = "line-numbers", .group = "showing", .summary = "line numbers (default: delta's line-numbers)" },
+        .{ .name = "width", .group = "showing", .short = 'W', .value = .int, .hint = "cols", .summary = "line width for -y (default: the terminal's)" },
         context_flag,
         plain_flag,
-        output.color_flag,
-        output.theme_flag,
+        output.grouped(output.color_flag, "showing"),
+        output.grouped(output.theme_flag, "showing"),
     },
     .positionals = @import("merging.zig").sides,
     .handler = handle,
