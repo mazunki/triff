@@ -15,7 +15,10 @@ const View = struct {
     t: std.Io.Terminal,
     width: ?usize,
     look: ?render.Look,
+    label: str,
 };
+
+pub const default_label = "{side}/{rel}";
 
 pub const command: cliparse.Command = .{
     .name = "diff",
@@ -49,6 +52,7 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, side_by_side: ?boo
         .t = t,
         .width = if (sbs) try parsed.flagInt("width", usize) orelse output.width(ctx) else null,
         .look = try output.look(ctx, parsed, t),
+        .label = ctx.settings.label orelse default_label,
     };
     if (parsed.flagValue("file")) |rel| {
         try one(ctx, view, &s, rel);
@@ -69,15 +73,47 @@ fn one(ctx: *Context, v: View, s: *const Sides, rel: str) !void {
     var arena: std.heap.ArenaAllocator = .init(ctx.gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const ours = try read(ctx, a, &s.ours, rel);
-    const theirs = try read(ctx, a, &s.theirs, rel);
+    const ours: Shown = .{ .side = &s.ours, .name = "ours", .text = try read(ctx, a, &s.ours, rel) };
+    const theirs: Shown = .{ .side = &s.theirs, .name = "theirs", .text = try read(ctx, a, &s.theirs, rel) };
     if (s.base.kind == .none) {
-        if (!eqlOpt(ours, theirs)) try pair(a, v, rel, "ours", ours, "theirs", theirs);
+        if (!eqlOpt(ours.text, theirs.text)) try pair(a, v, rel, ours, theirs);
         return;
     }
-    const base = try read(ctx, a, &s.base, rel);
-    if (!eqlOpt(base, ours)) try pair(a, v, rel, "base", base, "ours", ours);
-    if (!eqlOpt(base, theirs)) try pair(a, v, rel, "base", base, "theirs", theirs);
+    const base: Shown = .{ .side = &s.base, .name = "base", .text = try read(ctx, a, &s.base, rel) };
+    if (!eqlOpt(base.text, ours.text)) try pair(a, v, rel, base, ours);
+    if (!eqlOpt(base.text, theirs.text)) try pair(a, v, rel, base, theirs);
+}
+
+const Shown = struct {
+    side: *const m.tree.Side,
+    name: str,
+    text: ?str,
+};
+
+fn label(a: Allocator, template: str, x: Shown, rel: str) !str {
+    if (x.text == null) return "/dev/null";
+    const own = x.side.sub(rel);
+    const path = if (x.side.kind == .file) x.side.path else try std.fs.path.join(a, &.{ x.side.path, own });
+    var out: std.ArrayList(u8) = .empty;
+    var i: usize = 0;
+    while (i < template.len) {
+        const fill: ?str = for ([_]struct { str, str }{
+            .{ "{side}", x.name },
+            .{ "{rel}", rel },
+            .{ "{path}", path },
+            .{ "{name}", std.fs.path.basename(own) },
+        }) |p| {
+            if (std.mem.startsWith(u8, template[i..], p[0])) {
+                i += p[0].len;
+                break p[1];
+            }
+        } else null;
+        if (fill) |f| try out.appendSlice(a, f) else {
+            try out.append(a, template[i]);
+            i += 1;
+        }
+    }
+    return out.items;
 }
 
 fn read(ctx: *Context, a: Allocator, side: *const m.tree.Side, rel: str) !?str {
@@ -88,10 +124,12 @@ fn isBinary(x: ?str) bool {
     return if (x) |bytes| !m.tree.isText(bytes) else false;
 }
 
-fn pair(a: Allocator, v: View, rel: str, xs: str, x: ?str, ys: str, y: ?str) !void {
+fn pair(a: Allocator, v: View, rel: str, xs: Shown, ys: Shown) !void {
     const w = v.t.writer;
-    const xl = if (x == null) "/dev/null" else try std.fmt.allocPrint(a, "{s}/{s}", .{ xs, rel });
-    const yl = if (y == null) "/dev/null" else try std.fmt.allocPrint(a, "{s}/{s}", .{ ys, rel });
+    const x = xs.text;
+    const y = ys.text;
+    const xl = try label(a, v.label, xs, rel);
+    const yl = try label(a, v.label, ys, rel);
     if (isBinary(x) or isBinary(y)) {
         try v.t.setColor(.bold);
         try w.print("binary {s} and {s} differ\n", .{ xl, yl });

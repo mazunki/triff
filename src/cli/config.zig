@@ -37,6 +37,7 @@ pub const Settings = struct {
     prefer: ?str = null,
     ask: ?str = null,
     write: ?str = null,
+    label: ?str = null,
 };
 
 const Entry = struct {
@@ -98,6 +99,7 @@ pub fn load(io: Io, a: Allocator, env: *const std.process.Environ.Map) !Settings
         if (std.mem.eql(u8, k, "prefer")) s.prefer = e.value;
         if (std.mem.eql(u8, k, "ask")) s.ask = e.value;
         if (std.mem.eql(u8, k, "write")) s.write = e.value;
+        if (std.mem.eql(u8, k, "label")) s.label = e.value;
     };
     return s;
 }
