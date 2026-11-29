@@ -250,7 +250,8 @@ pub fn hunks(a: Allocator, items: anytype, context: usize, comptime changed: fn 
         const lo = @max(idx -| context, prev_hi);
         var last = idx;
         var p = idx + 1;
-        while (p < items.len and p - last <= 2 * context) : (p += 1) {
+        // up to 2 * context unchanged lines between changes keeps them one hunk, as in GNU diff
+        while (p < items.len and p - last <= 2 * context + 1) : (p += 1) {
             if (changed(items[p])) last = p;
         }
         const hi = @min(last + context + 1, items.len);
