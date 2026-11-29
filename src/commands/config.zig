@@ -33,6 +33,8 @@ const defaults =
     \\    # without -b, ours with this suffix is the base when it's there (foo.orig, dir.orig/)
     \\    orig-file = true
     \\    orig-suffix = .orig
+    \\    # after tri merge writes, theirs becomes that .orig: the base for the next merge (as --update-orig)
+    \\    update-orig = false
     \\    # how tri diff names each side of a file: {side} (base, ours, theirs), {rel} (the path
     \\    # inside the trees), {path} (that side's file as you gave it), {name} (its file name)
     \\    label = {side}/{rel}
@@ -126,6 +128,7 @@ fn effective(ctx: *Context, w: *Io.Writer) !void {
     try line(w, "backup", s.backup orelse "none");
     try line(w, "orig-file", if (s.orig_file orelse true) "true" else "false");
     try line(w, "orig-suffix", s.orig_suffix orelse ".orig");
+    try line(w, "update-orig", if (s.update_orig orelse false) "true" else "false");
     try line(w, "label", s.label orelse default_label);
     try line(w, "context", try std.fmt.allocPrint(a, "{d}", .{s.context orelse 3}));
     try line(w, "plain", if (s.plain orelse false) "true" else "false");

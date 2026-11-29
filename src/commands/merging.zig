@@ -129,6 +129,11 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, how: How) !void {
             else => return err,
         },
     }
+    if (parsed.flagBool("update-orig") orelse ctx.settings.update_orig orelse false) {
+        const orig = try Sides.orig(ctx, parsed, out_path orelse s.ours.path);
+        try m.apply.keepTheirs(ctx.io, &s.theirs, orig);
+        try w.print("\ntheirs kept as {s} for the next merge", .{orig});
+    }
     if (out_path) |o| {
         try w.print("\nwritten to {s}; {s} untouched\n", .{ o, s.ours.path });
     } else if (bak) |b| {

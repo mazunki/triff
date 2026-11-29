@@ -250,6 +250,19 @@ fn backup(io: Io, a: Allocator, p: plan.Plan, ours: *const Side, bak: str) !void
     _ = a;
 }
 
+pub fn keepTheirs(io: Io, theirs: *const Side, dest: str) !void {
+    const cwd = Io.Dir.cwd();
+    if (theirs.kind == .file) {
+        for (theirs.files.values()) |sub| try Io.Dir.copyFile(theirs.dir, sub, cwd, dest, io, .{ .make_path = true });
+        return;
+    }
+    try cwd.deleteTree(io, dest);
+    try cwd.createDirPath(io, dest);
+    var out = try cwd.openDir(io, dest, .{});
+    defer out.close(io);
+    for (theirs.files.values()) |sub| try Io.Dir.copyFile(theirs.dir, sub, out, sub, io, .{ .make_path = true });
+}
+
 fn makeParent(io: Io, side: *const Side, sub: str) !void {
     if (std.fs.path.dirname(sub)) |d| try side.dir.createDirPath(io, d);
 }
