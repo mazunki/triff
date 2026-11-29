@@ -111,32 +111,34 @@ pub fn write(a: Allocator, w: *std.Io.Writer, x: str, y: str, x_label: str, y_la
     if (look.header) {
         try w.writeAll(look.indent);
         try fg(w, pal.frame);
-        try w.print("Δ {s} ⟶  {s}\n", .{ x_label, y_label });
+        try w.print("Δ {s} ⟶  {s}" ++ reset ++ "\n", .{ x_label, y_label });
+        // pagers drop colour at line ends
         try w.writeAll(look.indent);
+        try fg(w, pal.frame);
         for (0..usable) |_| try w.writeAll("─");
         try w.writeAll(reset ++ "\n\n");
     }
 
     for (hs, 0..) |h, n| {
-        if (look.hunk_header) {
-            const first = for (rs[h.lo..h.hi]) |r| {
-                if (r.tag != .same) break r;
-            } else rs[h.lo];
-            const at_x = if (first.tag == .add) first.xn else first.xn -| 1;
-            const where = enclosing(xs, if (first.tag == .add) blk: {
-                // an added line sits after the last kept or removed line before it
-                var k = h.lo;
-                var last: usize = 0;
-                while (k < h.hi and rs[k].tag != .add) : (k += 1) last = rs[k].xn;
-                break :blk last;
-            } else at_x) orelse "";
-            const label = try std.fmt.allocPrint(a, "• {d}: {s}", .{ rs[h.lo].yn + @intFromBool(rs[h.lo].yn == 0), where });
+        // without line numbers only a section is worth a box
+        const boxed = look.hunk_header and (look.line_numbers or section(xs, rs, h) != null);
+        if (boxed) {
+            const where = section(xs, rs, h) orelse "";
+            const label = if (look.line_numbers)
+                try std.fmt.allocPrint(a, "• {d}: {s}", .{ rs[h.lo].yn + @intFromBool(rs[h.lo].yn == 0), where })
+            else
+                try std.fmt.allocPrint(a, "• {s}", .{where});
             const len = cols(label) + 1;
-            try fg(w, pal.frame);
             if (n > 0) try w.writeAll("\n");
             try w.writeAll(look.indent);
+            try fg(w, pal.frame);
             for (0..len) |_| try w.writeAll("─");
-            try w.print("┐\n{s}{s} │\n{s}", .{ look.indent, label, look.indent });
+            try w.writeAll("┐" ++ reset ++ "\n");
+            try w.writeAll(look.indent);
+            try fg(w, pal.frame);
+            try w.print("{s} │" ++ reset ++ "\n", .{label});
+            try w.writeAll(look.indent);
+            try fg(w, pal.frame);
             for (0..len) |_| try w.writeAll("─");
             try w.writeAll("┘" ++ reset ++ "\n");
         } else if (n > 0) {
@@ -145,6 +147,18 @@ pub fn write(a: Allocator, w: *std.Io.Writer, x: str, y: str, x_label: str, y_la
         }
         for (rs[h.lo..h.hi]) |r| try line(a, w, r, look, usable);
     }
+}
+
+fn section(xs: []const str, rs: []const Row, h: diff.Hunk) ?str {
+    const first = for (rs[h.lo..h.hi]) |r| {
+        if (r.tag != .same) break r;
+    } else rs[h.lo];
+    if (first.tag != .add) return enclosing(xs, first.xn -| 1);
+    // an added line sits after the last kept or removed line before it
+    var k = h.lo;
+    var last: usize = 0;
+    while (k < h.hi and rs[k].tag != .add) : (k += 1) last = rs[k].xn;
+    return enclosing(xs, last);
 }
 
 fn line(a: Allocator, w: *std.Io.Writer, r: Row, look: Look, usable: usize) !void {
