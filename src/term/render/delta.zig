@@ -20,9 +20,9 @@ pub const Look = struct {
     all_values: bool = false,
     empty: str = "\u{2009}",
     separator: str = "\u{2009}",
+    context: usize = 3,
 };
 
-const context = 3;
 const gutter = 10;
 
 const Row = struct {
@@ -103,7 +103,7 @@ fn enclosing(xs: []const str, at: usize) ?str {
 pub fn write(a: Allocator, w: *std.Io.Writer, x: str, y: str, x_label: str, y_label: str, look: Look) !void {
     const pal = look.palette;
     const rs = try rows(a, try diff.ops(a, x, y));
-    const hs = try diff.hunks(a, rs, context, isChanged);
+    const hs = try diff.hunks(a, rs, look.context, isChanged);
     if (hs.len == 0) return;
     const xs = try diff.splitLines(a, x);
     const usable = look.width -| cols(look.indent);

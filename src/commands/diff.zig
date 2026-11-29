@@ -16,9 +16,14 @@ const View = struct {
     width: ?usize,
     look: ?render.Look,
     label: str,
+    context: usize,
+    plain: bool,
 };
 
 pub const default_label = "{side}/{rel}";
+
+pub const context_flag: cliparse.Flag = .{ .name = "context", .short = 'U', .value = .int, .hint = "n", .summary = "unchanged lines around each change (default 3)" };
+pub const plain_flag: cliparse.Flag = .{ .name = "plain", .short = 'm', .summary = "only the changed lines: unified, no context (unless -U), no @@ lines, boxes or line numbers" };
 
 pub const command: cliparse.Command = .{
     .name = "diff",
@@ -29,6 +34,8 @@ pub const command: cliparse.Command = .{
         .{ .name = "side-by-side", .short = 'y', .summary = "two columns (default: delta's side-by-side)" },
         .{ .name = "line-numbers", .summary = "line numbers (default: delta's line-numbers)" },
         .{ .name = "width", .short = 'W', .value = .int, .hint = "cols", .summary = "line width for -y (default: the terminal's)" },
+        context_flag,
+        plain_flag,
         output.color_flag,
         output.theme_flag,
     },
@@ -52,12 +59,15 @@ pub fn run(ctx: *Context, parsed: *const cliparse.ParsedArgs, d: Defaults) !void
     var buf: [8192]u8 = undefined;
     var out: Io.File.Writer = .init(.stdout(), ctx.io, &buf);
     const t = try output.terminal(ctx, parsed, &out.interface);
-    const sbs = parsed.flagBool("side-by-side") orelse d.side_by_side orelse ctx.settings.side_by_side;
+    const plain = parsed.flagBool("plain") orelse ctx.settings.plain orelse false;
+    const sbs = parsed.flagBool("side-by-side") orelse if (plain) false else d.side_by_side orelse ctx.settings.side_by_side;
     const view: View = .{
         .t = t,
         .width = if (sbs) try parsed.flagInt("width", usize) orelse output.width(ctx) else null,
-        .look = try output.look(ctx, parsed, t),
+        .look = if (plain) null else try output.look(ctx, parsed, t),
         .label = ctx.settings.label orelse d.label,
+        .context = if (plain) try parsed.flagInt("context", usize) orelse 0 else try output.context(ctx, parsed),
+        .plain = plain,
     };
     if (parsed.flagValue("file")) |rel| {
         try one(ctx, view, &s, rel);
@@ -142,10 +152,10 @@ fn pair(a: Allocator, v: View, rel: str, xs: Shown, ys: Shown) !void {
         return;
     }
     if (v.width) |width| {
-        try render.sideBySide(a, v.t, x orelse "", y orelse "", xl, yl, width);
+        try render.sideBySide(a, v.t, x orelse "", y orelse "", xl, yl, width, v.context);
     } else if (v.look) |lk| {
         try render.delta_diff(a, w, x orelse "", y orelse "", xl, yl, lk);
     } else {
-        try render.unified(a, v.t, x orelse "", y orelse "", xl, yl, .{});
+        try render.unified(a, v.t, x orelse "", y orelse "", xl, yl, .{ .context = v.context, .hunk_header = !v.plain });
     }
 }

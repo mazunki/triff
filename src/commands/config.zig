@@ -30,6 +30,10 @@ const defaults =
     \\    # how tri diff names each side of a file: {side} (base, ours, theirs), {rel} (the path
     \\    # inside the trees), {path} (that side's file as you gave it), {name} (its file name)
     \\    label = {side}/{rel}
+    \\    # unchanged lines around each change (as -U)
+    \\    context = 3
+    \\    # only the changed lines: unified, no context, no @@ lines, boxes or line numbers (as -m)
+    \\    plain = false
     \\    # kinds that collapse into one line per directory, or none, or all
     \\    summarize = added modified deleted update renamed kept
     \\    # files a directory needs before it collapses
@@ -114,6 +118,8 @@ fn effective(ctx: *Context, w: *Io.Writer) !void {
     try line(w, "ask", s.ask orelse "auto");
     try line(w, "write", s.write orelse "after");
     try line(w, "label", s.label orelse default_label);
+    try line(w, "context", try std.fmt.allocPrint(a, "{d}", .{s.context orelse 3}));
+    try line(w, "plain", if (s.plain orelse false) "true" else "false");
     try line(w, "summarize", s.summarize orelse "added modified deleted update renamed kept");
     try line(w, "summarize-min", try std.fmt.allocPrint(a, "{d}", .{s.summarize_min orelse 20}));
     try line(w, "summarize-depth", try std.fmt.allocPrint(a, "{d}", .{s.summarize_depth orelse 3}));

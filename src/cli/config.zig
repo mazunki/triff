@@ -38,6 +38,8 @@ pub const Settings = struct {
     ask: ?str = null,
     write: ?str = null,
     label: ?str = null,
+    context: ?usize = null,
+    plain: ?bool = null,
 };
 
 const Entry = struct {
@@ -100,6 +102,8 @@ pub fn load(io: Io, a: Allocator, env: *const std.process.Environ.Map) !Settings
         if (std.mem.eql(u8, k, "ask")) s.ask = e.value;
         if (std.mem.eql(u8, k, "write")) s.write = e.value;
         if (std.mem.eql(u8, k, "label")) s.label = e.value;
+        if (std.mem.eql(u8, k, "context")) s.context = std.fmt.parseInt(usize, e.value, 10) catch s.context;
+        if (std.mem.eql(u8, k, "plain")) s.plain = boolean(e.value) orelse s.plain;
     };
     return s;
 }

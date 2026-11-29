@@ -44,7 +44,12 @@ pub fn look(ctx: *Context, parsed: *const cliparse.ParsedArgs, t: std.Io.Termina
         .header = s.header,
         .line_numbers = parsed.flagBool("line-numbers") orelse s.line_numbers,
         .hunk_header = s.hunk_header,
+        .context = try context(ctx, parsed),
     };
+}
+
+pub fn context(ctx: *Context, parsed: *const cliparse.ParsedArgs) !usize {
+    return try parsed.flagInt("context", usize) orelse ctx.settings.context orelse 3;
 }
 
 pub fn summary(ctx: *Context, parsed: *const cliparse.ParsedArgs) !report.Summary {

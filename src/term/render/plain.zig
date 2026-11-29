@@ -6,21 +6,23 @@ const diff = @import("tri").diff;
 const text = @import("vex").term;
 const chomp = text.chomp;
 
-const context = 3;
-
 fn isChange(op: diff.Op) bool {
     return op.tag != .same;
 }
 
 pub const Style = struct {
     indent: str = "",
+    // the --- and +++ lines
     header: bool = true,
+    // the @@ lines
+    hunk_header: bool = true,
+    context: usize = 3,
 };
 
 pub fn unified(a: Allocator, t: Terminal, x: str, y: str, x_label: str, y_label: str, style: Style) !void {
     const w = t.writer;
     const os = try diff.ops(a, x, y);
-    const hs = try diff.hunks(a, os, context, isChange);
+    const hs = try diff.hunks(a, os, style.context, isChange);
     if (hs.len == 0) return;
     if (style.header) {
         try t.setColor(.bold);
@@ -28,7 +30,7 @@ pub fn unified(a: Allocator, t: Terminal, x: str, y: str, x_label: str, y_label:
         try t.setColor(.reset);
     }
     for (hs, 0..) |h, n| {
-        if (style.header) {
+        if (style.header and style.hunk_header) {
             var xn: usize = 0;
             var yn: usize = 0;
             for (os[h.lo..h.hi]) |op| {
@@ -92,7 +94,7 @@ fn rows(a: Allocator, os: []const diff.Op) ![]Row {
     return out.toOwnedSlice(a);
 }
 
-pub fn sideBySide(a: Allocator, t: Terminal, x: str, y: str, x_label: str, y_label: str, width: usize) !void {
+pub fn sideBySide(a: Allocator, t: Terminal, x: str, y: str, x_label: str, y_label: str, width: usize, context: usize) !void {
     const w = t.writer;
     const rs = try rows(a, try diff.ops(a, x, y));
     const hs = try diff.hunks(a, rs, context, isChangedRow);
